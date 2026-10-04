@@ -4,7 +4,7 @@ Interfaz web para planificar viajes en transporte urbano en Duitama. El proyecto
 
 ## Estado
 
-Primera etapa del [explorador histórico A3](docs/architecture/2026-10-03-explorador-a3-design.md): datos derivados locales, adaptador validado y herramientas instalables. La pantalla y el mapa están pendientes; todavía no hay una aplicación ejecutable.
+El [explorador histórico A3](docs/architecture/2026-10-03-explorador-a3-design.md) ya ofrece una pantalla accesible para seleccionar ambos sentidos, consultar su procedencia y reintentar una carga fallida. El mapa interactivo se incorpora en la siguiente etapa; por ahora su contenedor identifica el recorrido seleccionado.
 
 ## Tecnologías
 
@@ -19,15 +19,19 @@ Usar Node 24 LTS (24.15 o posterior dentro de la familia 24) y npm 12. `.nvmrc` 
 
 ```sh
 npm ci
+npm run dev
 npm test
 npm run verify:data
 npm run typecheck
 npm run lint
+npm run build
 ```
 
 En PowerShell, si un lanzador `npm.ps1` interfiere con los argumentos, usar `npm.cmd`. Comprobar `node --version` y `npm.cmd --version` en el entorno elegido antes de instalar.
 
-Los scripts `dev` y `build` están configurados para la siguiente etapa. `build` verifica los datos y TypeScript antes de compilar con Vite; necesita el `index.html` y el punto de entrada React que todavía no están implementados.
+`npm run dev` inicia Vite y muestra la dirección local. `npm run build` verifica los datos y TypeScript antes de generar `dist/`. Para alojar bajo un subdirectorio, compilar con `npm run build -- --base=/rutas/`; tanto los recursos como las solicitudes de datos respetan esa base.
+
+El selector HTML nativo funciona con teclado y conserva el foco al cambiar. Durante carga o error se ocultan el detalle y el recorrido de la selección anterior, incluso si una respuesta llega tarde. El aviso histórico y la selección permanecen disponibles; los errores permiten un reintento real. Las pruebas de interfaz controlan las respuestas HTTP y ejecutan el hook y el adaptador reales, sin consultar servicios externos.
 
 ## Datos históricos
 
