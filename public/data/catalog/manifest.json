@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "backend": {
+    "repository": "https://github.com/sergio1599/rutas-duitama-back",
+    "commit": "8d70082d0cfc083880a9472f35d4f37b9e6bc387"
+  },
+  "catalog_sha256": "1e3a07e48df1dc43ebe9e09ff480d3e68837349d7259d70391092b3efe3a2651"
+}

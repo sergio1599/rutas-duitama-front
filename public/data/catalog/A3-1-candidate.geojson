@@ -2,12 +2,12 @@
   "type": "FeatureCollection",
   "provenance": {
     "source_name": "A3-1.geojson",
-    "source_sha256": "966c1b5d32a0963cd01659c3d645aa0d24c5286425411985e0af7fd67c38893b",
+    "source_sha256": "798aab71e2791d3dad634134d32774ab2af43a428845bbf2c2de5dcc26f9ad3f",
     "source_timestamp": "2016-10-01T18:56:02Z",
     "license": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL.",
     "evidence": {
       "source_ref": "https://api.openstreetmap.org/api/0.6/relation/6537685/19.json",
-      "source_sha256": "966c1b5d32a0963cd01659c3d645aa0d24c5286425411985e0af7fd67c38893b",
+      "source_sha256": "798aab71e2791d3dad634134d32774ab2af43a428845bbf2c2de5dcc26f9ad3f",
       "order_sha256": "9a90297d7e0d1bd761d2a259de74ae8cabd4a4c94f8fdfa9f02b8468da3002a6",
       "provenance": {
         "relation_id": 6537685,
@@ -19,7 +19,17 @@
         "orientation": "Unique continuous solution by exact oriented source endpoints; rechecked by normalize()",
         "orientation_solutions": 1,
         "source_oneway_conflicts": 0,
-        "operational_validity": "unverified"
+        "operational_validity": "unverified",
+        "canonical_source_rebinding": {
+          "source_commit": "3c09710127d387425898de578a0a91134b2f221e",
+          "legacy_source_sha256": "966c1b5d32a0963cd01659c3d645aa0d24c5286425411985e0af7fd67c38893b",
+          "canonical_source_sha256": "798aab71e2791d3dad634134d32774ab2af43a428845bbf2c2de5dcc26f9ad3f",
+          "method": "Exact Git archive blobs; only CRLF-to-LF byte differences verified against legacy source",
+          "json_structural_equality_verified": true,
+          "crlf_to_lf_byte_equality_verified": true,
+          "occurrences_unchanged": true,
+          "legacy_evidence_sha256": "ba4a58a8dc04deced315b45cb68797c066096742d8739af77611ff53739103dc"
+        }
       },
       "metadata": {
         "retrieved_on": "2026-10-03",
@@ -27,24 +37,34 @@
         "operational_validity": "unverified",
         "license": "OpenStreetMap contributors, ODbL 1.0",
         "attribution_url": "https://www.openstreetmap.org/copyright",
-        "scope": "Historical relation order applied only to exact 2016 source hashes"
+        "scope": "Historical relation order applied only to exact 2016 source hashes",
+        "canonical_source": {
+          "repository": "https://github.com/jhergon/jhergon.github.io",
+          "commit": "3c09710127d387425898de578a0a91134b2f221e",
+          "extraction": "git -c core.autocrlf=false archive --format=zip; verified exact Git blob bytes",
+          "legacy_evidence": "data/evidence/a3-order.json",
+          "scope": "Reuse historical member order only after exact CRLF-to-LF and JSON structural equality proofs; no new OSM retrieval"
+        }
       }
     },
     "operational_validity": "unverified",
     "status": "candidate",
-    "historical_candidate": true
+    "historical_candidate": true,
+    "route_id": "A3-1",
+    "route_code": "A3",
+    "direction": 1
   },
   "features": [
     {
       "type": "Feature",
       "properties": {
         "source_name": "A3-1.geojson",
-        "source_sha256": "966c1b5d32a0963cd01659c3d645aa0d24c5286425411985e0af7fd67c38893b",
+        "source_sha256": "798aab71e2791d3dad634134d32774ab2af43a428845bbf2c2de5dcc26f9ad3f",
         "source_timestamp": "2016-10-01T18:56:02Z",
         "license": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL.",
         "evidence": {
           "source_ref": "https://api.openstreetmap.org/api/0.6/relation/6537685/19.json",
-          "source_sha256": "966c1b5d32a0963cd01659c3d645aa0d24c5286425411985e0af7fd67c38893b",
+          "source_sha256": "798aab71e2791d3dad634134d32774ab2af43a428845bbf2c2de5dcc26f9ad3f",
           "order_sha256": "9a90297d7e0d1bd761d2a259de74ae8cabd4a4c94f8fdfa9f02b8468da3002a6",
           "provenance": {
             "relation_id": 6537685,
@@ -56,7 +76,17 @@
             "orientation": "Unique continuous solution by exact oriented source endpoints; rechecked by normalize()",
             "orientation_solutions": 1,
             "source_oneway_conflicts": 0,
-            "operational_validity": "unverified"
+            "operational_validity": "unverified",
+            "canonical_source_rebinding": {
+              "source_commit": "3c09710127d387425898de578a0a91134b2f221e",
+              "legacy_source_sha256": "966c1b5d32a0963cd01659c3d645aa0d24c5286425411985e0af7fd67c38893b",
+              "canonical_source_sha256": "798aab71e2791d3dad634134d32774ab2af43a428845bbf2c2de5dcc26f9ad3f",
+              "method": "Exact Git archive blobs; only CRLF-to-LF byte differences verified against legacy source",
+              "json_structural_equality_verified": true,
+              "crlf_to_lf_byte_equality_verified": true,
+              "occurrences_unchanged": true,
+              "legacy_evidence_sha256": "ba4a58a8dc04deced315b45cb68797c066096742d8739af77611ff53739103dc"
+            }
           },
           "metadata": {
             "retrieved_on": "2026-10-03",
@@ -64,12 +94,22 @@
             "operational_validity": "unverified",
             "license": "OpenStreetMap contributors, ODbL 1.0",
             "attribution_url": "https://www.openstreetmap.org/copyright",
-            "scope": "Historical relation order applied only to exact 2016 source hashes"
+            "scope": "Historical relation order applied only to exact 2016 source hashes",
+            "canonical_source": {
+              "repository": "https://github.com/jhergon/jhergon.github.io",
+              "commit": "3c09710127d387425898de578a0a91134b2f221e",
+              "extraction": "git -c core.autocrlf=false archive --format=zip; verified exact Git blob bytes",
+              "legacy_evidence": "data/evidence/a3-order.json",
+              "scope": "Reuse historical member order only after exact CRLF-to-LF and JSON structural equality proofs; no new OSM retrieval"
+            }
           }
         },
         "operational_validity": "unverified",
         "status": "candidate",
-        "historical_candidate": true
+        "historical_candidate": true,
+        "route_id": "A3-1",
+        "route_code": "A3",
+        "direction": 1
       },
       "geometry": {
         "type": "LineString",
