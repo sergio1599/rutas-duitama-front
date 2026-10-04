@@ -1,12 +1,12 @@
 # Primer frontend: explorador histórico A3
 
-Estado: propuesta para revisión, pendiente de aprobación antes de implementar. Fecha: 3 de octubre de 2026.
+Estado: diseño aprobado por el usuario el 3 de octubre de 2026. Implementación pendiente del plan de ejecución.
 
 ## Objetivo
 
 Permitir revisar los dos sentidos históricos de A3 en un mapa desde un teléfono o un computador. Este incremento convierte el piloto de datos en una interfaz verificable y prepara la integración futura sin presentar los candidatos de 2016 como servicio vigente.
 
-Acuerdos previos: React + Vite, repositorios privados separados, abordaje y descenso flexible con paraderos opcionales, y trabajo mediante agentes con revisión. Supuesto de alcance para este incremento: comenzar con el explorador del mapa; la pantalla de origen/destino y la búsqueda de viajes se desarrollarán cuando exista el contrato del planificador.
+Acuerdos previos: React + Vite, repositorios privados separados, abordaje y descenso flexible con paraderos opcionales, y trabajo mediante agentes con revisión. Alcance aprobado para este incremento: comenzar con el explorador del mapa; la pantalla de origen/destino y la búsqueda de viajes se desarrollarán cuando exista el contrato del planificador.
 
 La [arquitectura compartida](https://github.com/sergio1599/rutas-duitama-back/blob/main/docs/architecture/2026-10-03-rutas-duitama-design.md) permanece en el backend. La auditoría y sus límites se entregan en el [PR A3](https://github.com/sergio1599/rutas-duitama-back/pull/1). Este documento define únicamente el frontend del explorador.
 
@@ -63,4 +63,4 @@ Planificación A→B, búsqueda de lugares, geolocalización, tiempos, tarifas, 
 
 ## Siguiente paso
 
-Revisar este diseño y ajustar el alcance si se prefiere empezar por la pantalla de origen/destino. Una vez aprobado, elaborar el plan de implementación en `docs/plans/` y ejecutarlo mediante agentes con revisión, como se acordó. La preparación del diseño no instala dependencias ni crea todavía la aplicación.
+Revisar el [plan de implementación](../plans/2026-10-03-explorador-a3.md) y ejecutarlo mediante agentes con revisión, como se acordó. La preparación del diseño y el plan no instala dependencias ni crea todavía la aplicación.
