@@ -50,6 +50,17 @@ describe('historical catalog contract', () => {
     data.routes[0].reasons = ['source_unreadable', 'future_reason']
     expect(parseCatalog(data).routes[0].source.sha256).toBeNull()
   })
+  it.each<{ name: string; status: unknown }>([
+    { name: 'array', status: ['needs_review'] },
+    { name: 'coercible object', status: { toString: (): string => 'needs_review' } },
+    { name: 'object', status: { value: 'needs_review' } },
+    { name: 'null', status: null },
+    { name: 'boolean', status: true },
+  ])('rejects $name status instead of coercing it into a usable entry', ({ status }) => {
+    const data = input()
+    data.routes[0].status = status
+    expect(() => parseCatalog(data)).toThrow(/metadatos o estado incompatibles/)
+  })
   it.each([null, {}, { schema_version: 1, backend: { repository: 'x', commit: 'main' }, catalog_sha256: 'abc' }])('rejects invalid manifest %j', manifest => {
     expect(() => parseManifest(manifest)).toThrow()
   })

@@ -7,4 +7,4 @@ const labels: Record<string, string> = {
   evidence_ambiguous: 'La evidencia permite más de un recorrido.',
   geometry_disconnected: 'Los segmentos documentados no forman un recorrido continuo.',
 }
-export const reasonLabel = (code: string): string => labels[code] ?? `Motivo de revisión: ${code.replaceAll('_', ' ')}.`
+export const reasonLabel = (code: string): string => Object.hasOwn(labels, code) ? labels[code] : `Motivo de revisión: ${code.replaceAll('_', ' ')}.`

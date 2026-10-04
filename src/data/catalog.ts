@@ -31,7 +31,7 @@ export function parseCatalog(input: unknown): HistoricalCatalog {
         (entry.direction !== 1 && entry.direction !== 2) || entry.id !== `${entry.route_code}-${entry.direction}` ||
         typeof entry.id !== 'string' || ids.has(entry.id)) throw new RouteDataError('Catálogo: identidad duplicada o incompatible')
     ids.add(entry.id)
-    if (!['candidate', 'needs_review'].includes(String(entry.status)) || entry.operational_validity !== 'unverified' ||
+    if ((entry.status !== 'candidate' && entry.status !== 'needs_review') || entry.operational_validity !== 'unverified' ||
         ![entry.from, entry.to, entry.operator].every(nullableText) || !Array.isArray(entry.reasons) ||
         !entry.reasons.every((reason: unknown) => typeof reason === 'string' && /^[a-z][a-z0-9_]*$/.test(reason))) {
       throw new RouteDataError(`${entry.id}: metadatos o estado incompatibles`)
