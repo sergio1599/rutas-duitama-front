@@ -2,20 +2,25 @@ import { useState } from 'react'
 import type { ReactElement } from 'react'
 import { RouteDetails } from './components/RouteDetails'
 import { RouteViewport } from './components/RouteViewport'
-import { ROUTES } from './data/routes'
-import type { RouteId } from './data/types'
+import { initialRoute, routeCodes, sourceLabel } from './data/catalog'
+import { useHistoricalCatalog } from './hooks/useHistoricalCatalog'
 import { useHistoricalRoute } from './hooks/useHistoricalRoute'
 import styles from './App.module.css'
 
 export default function App(): ReactElement {
-  const [id, setId] = useState<RouteId>('A3-1')
-  const { state, retry } = useHistoricalRoute(id)
+  const catalogLoad = useHistoricalCatalog()
+  const catalog = catalogLoad.state.status === 'ready' ? catalogLoad.state.catalog : null
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const entry = catalog ? catalog.routes.find(item => item.id === selectedId) ?? initialRoute(catalog) : null
+  const { state, retry } = useHistoricalRoute(entry)
   const route = state.status === 'ready' ? state.route : null
-  const statusMessage = state.status === 'loading'
-    ? `Cargando recorrido ${id}…`
-    : state.status === 'error'
-      ? state.message
-      : `Recorrido ${id} disponible: ${state.route.from} → ${state.route.to}.`
+  const statusMessage = catalogLoad.state.status === 'loading' ? 'Cargando catálogo histórico…'
+    : catalogLoad.state.status === 'error' ? catalogLoad.state.message
+    : !entry ? 'No hay sentidos documentados en este catálogo.'
+    : state.status === 'loading' ? `Cargando recorrido ${entry.id}…`
+    : state.status === 'error' ? state.message
+    : state.status === 'needs_review' ? `${entry.id}: Pendiente de revisión. No hay un trazado utilizable.`
+    : state.status === 'ready' ? `Recorrido ${entry.id} disponible: ${state.route.from} → ${state.route.to}.` : ''
 
   return (
     <div className={styles.app}>
@@ -26,25 +31,37 @@ export default function App(): ReactElement {
       <main id="contenido">
         <div className={styles.intro}>
           <p className={styles.eyebrow}>Duitama · Boyacá</p>
-          <h1>Explorador A3</h1>
-          <p className={styles.subtitle}>Consulta los dos sentidos documentados del recorrido.</p>
+          <h1>Catálogo histórico</h1>
+          <p className={styles.subtitle}>Consulta las rutas y sus sentidos documentados.</p>
         </div>
         <p className={styles.notice}>Recorrido histórico de 2016. Operación actual sin confirmar</p>
         <div className={styles.layout}>
           <section className={styles.selection} aria-labelledby="selection-heading">
-            <h2 id="selection-heading">Elige un sentido</h2>
-            <p className={styles.selectionHint}>Ruta A3 · Operador histórico Tundama</p>
-            <label htmlFor="route-direction">Sentido del recorrido</label>
-            <select id="route-direction" value={id} onChange={(event) => setId(event.target.value as RouteId)}>
-              {(Object.keys(ROUTES) as RouteId[]).map((routeId) => (
-                <option key={routeId} value={routeId}>
-                  {routeId} · {ROUTES[routeId].from} → {ROUTES[routeId].to}
-                </option>
-              ))}
-            </select>
+            <h2 id="selection-heading">Elige un recorrido</h2>
+            {catalog && entry && <div className={styles.controls}>
+              <div>
+                <label htmlFor="route-code">Ruta histórica</label>
+                <select id="route-code" value={entry.route_code} onChange={event => {
+                  const first = catalog.routes.find(item => item.route_code === event.target.value)
+                  if (first) setSelectedId(first.id)
+                }}>
+                  {routeCodes(catalog).map(code => <option key={code} value={code}>{code}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="route-direction">Sentido del recorrido</label>
+                <select id="route-direction" value={entry.id} onChange={event => {
+                  if (catalog.routes.some(item => item.id === event.target.value && item.route_code === entry.route_code)) setSelectedId(event.target.value)
+                }}>
+                  {catalog.routes.filter(item => item.route_code === entry.route_code).map(item => (
+                    <option key={item.id} value={item.id}>{item.id} · {sourceLabel(item.from)} → {sourceLabel(item.to)}</option>
+                  ))}
+                </select>
+              </div>
+            </div>}
             <p className={styles.loadStatus} role="status" aria-live="polite" aria-atomic="true">{statusMessage}</p>
-            {state.status === 'error' && (
-              <button className={styles.retry} type="button" onClick={retry}>Reintentar carga</button>
+            {(catalogLoad.state.status === 'error' || state.status === 'error') && (
+              <button className={styles.retry} type="button" onClick={catalogLoad.state.status === 'error' ? catalogLoad.retry : retry}>Reintentar carga</button>
             )}
             <div className={styles.selectionNote}>
               <h3>Una referencia histórica</h3>
@@ -54,7 +71,7 @@ export default function App(): ReactElement {
           <div className={styles.viewport}>
             <RouteViewport route={route} />
           </div>
-          {route && <div className={styles.details}><RouteDetails route={route} /></div>}
+          {route ? <div className={styles.details}><RouteDetails route={route} /></div> : state.status === 'needs_review' ? <div className={styles.details}><RouteDetails entry={state.entry} /></div> : null}
         </div>
         <aside className={styles.flexibleNote} aria-label="Parada y descenso flexible">
           <strong>Parada y descenso flexible</strong>

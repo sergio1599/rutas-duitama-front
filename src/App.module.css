@@ -10,9 +10,12 @@
 .selection, .viewport { background: #fff; border: 1px solid var(--border); border-radius: .85rem; min-width: 0; }
 .selection { padding: 1.4rem; }
 .selection h2 { margin-bottom: .4rem; }
+.controls { display: grid; grid-template-columns: minmax(0, .65fr) minmax(0, 1.8fr); gap: .65rem; margin-top: .8rem; }
+.controls > div { min-width: 0; }
 .selectionHint { color: var(--muted); font-size: .85rem; margin-bottom: 1.4rem; }
 .selection label { display: block; font-size: .85rem; font-weight: 650; margin-bottom: .5rem; }
 .selection select { display: block; width: 100%; max-width: 100%; min-height: 3rem; border: 1px solid #87999e; border-radius: .45rem; background: #fff; color: #183b3b; padding: .65rem .4rem; font-size: .85rem; }
+.selection select { min-width: 0; }
 .loadStatus { color: var(--muted); font-size: .85rem; margin: 1rem 0 0; overflow-wrap: anywhere; }
 .retry { margin-top: .8rem; min-height: 2.75rem; padding: .6rem 1rem; border: 0; border-radius: .45rem; background: var(--accent); color: white; font-weight: 650; }
 .retry:hover { background: #115e59; }
@@ -41,6 +44,7 @@
 }
 
 @media (min-width: 48rem) {
+  .controls { grid-template-columns: minmax(0, 1fr); }
   .app { padding: 0 2rem; }
   .header { justify-content: space-between; }
   .intro { padding-top: 2.5rem; }

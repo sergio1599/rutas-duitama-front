@@ -1,22 +1,7 @@
-import { ROUTES } from './routes'
-import type { HistoricalRoute, LatLng, RouteId } from './types'
-
-export class RouteDataError extends Error {
-  override name = 'RouteDataError'
-}
-
-function record(value: unknown, context: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new RouteDataError(`Datos incompatibles: ${context}`)
-  }
-  return value as Record<string, unknown>
-}
-
-function isoTimestamp(value: unknown): value is string {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value)) return false
-  const milliseconds = Date.parse(value)
-  return Number.isFinite(milliseconds) && new Date(milliseconds).toISOString() === value.replace(/(?<!\.\d{3})Z$/, '.000Z')
-}
+import { dataUrl, isoTimestamp, record, RouteDataError, sourceLabel, verifyHash } from './catalog.ts'
+import type { CatalogEntry, HistoricalRoute, LatLng } from './types'
+import type { LoadOptions } from './catalog'
+export { RouteDataError } from './catalog.ts'
 
 function sameEvidence(left: unknown, right: unknown): boolean {
   if (Object.is(left, right)) return true
@@ -32,15 +17,16 @@ function sameEvidence(left: unknown, right: unknown): boolean {
     keys.every((key) => Object.hasOwn(rightFields, key) && sameEvidence(leftFields[key], rightFields[key]))
 }
 
-function metadata(value: unknown, id: RouteId) {
+function metadata(value: unknown, entry: CatalogEntry) {
+  const id = entry.id
   const data = record(value, `${id}: procedencia`)
   if (data.status !== 'candidate' || data.historical_candidate !== true || data.operational_validity !== 'unverified') {
     throw new RouteDataError(`${id}: el recorrido no es un candidato histórico sin verificar`)
   }
-  if (data.source_name !== `${id}.geojson` || data.source_sha256 !== ROUTES[id].sourceSha256) {
+  if (data.source_name !== `${id}.geojson` || data.source_sha256 !== entry.source.sha256) {
     throw new RouteDataError(`${id}: el origen corresponde a otra ruta`)
   }
-  if (!isoTimestamp(data.source_timestamp) || typeof data.license !== 'string' || !data.license.trim()) {
+  if (!isoTimestamp(data.source_timestamp) || data.source_timestamp !== entry.source.timestamp || typeof data.license !== 'string' || !data.license.trim() || data.license !== entry.source.license) {
     throw new RouteDataError(`${id}: fecha o licencia del origen inválida`)
   }
   const evidence = record(data.evidence, `${id}: evidencia`)
@@ -61,7 +47,7 @@ function metadata(value: unknown, id: RouteId) {
   return {
     source: {
       sourceTimestamp: data.source_timestamp,
-      sourceSha256: ROUTES[id].sourceSha256,
+      sourceSha256: entry.source.sha256,
       license: data.license,
       sourceRef: evidence.source_ref as string,
     },
@@ -69,15 +55,17 @@ function metadata(value: unknown, id: RouteId) {
   }
 }
 
-export function parseCandidate(input: unknown, id: RouteId): HistoricalRoute {
+export function parseCandidate(input: unknown, entry: CatalogEntry): HistoricalRoute {
+  const id = entry.id
+  if (entry.status !== 'candidate' || !entry.geometry) throw new RouteDataError(`${id}: sentido pendiente de revisión`)
   const collection = record(input, `${id}: colección`)
   if (collection.type !== 'FeatureCollection' || !Array.isArray(collection.features) || collection.features.length !== 1) {
     throw new RouteDataError(`${id}: se requiere exactamente un recorrido`)
   }
   const feature = record(collection.features[0], `${id}: recorrido`)
   if (feature.type !== 'Feature') throw new RouteDataError(`${id}: entidad GeoJSON inválida`)
-  const provenance = metadata(collection.provenance, id)
-  const properties = metadata(feature.properties, id)
+  const provenance = metadata(collection.provenance, entry)
+  const properties = metadata(feature.properties, entry)
   if (Object.entries(provenance.source).some(([field, value]) => properties.source[field as keyof typeof properties.source] !== value) ||
       !sameEvidence(provenance.evidence, properties.evidence)) {
     throw new RouteDataError(`${id}: procedencia y propiedades incompatibles`)
@@ -94,25 +82,22 @@ export function parseCandidate(input: unknown, id: RouteId): HistoricalRoute {
     }
     return [coordinate[1], coordinate[0]]
   })
-  const { from, to, operator } = ROUTES[id]
+  const from = sourceLabel(entry.from), to = sourceLabel(entry.to), operator = sourceLabel(entry.operator)
   return { id, from, to, operator, positions, ...provenance.source, operationalValidity: 'unverified' }
 }
 
-export async function loadRoute(id: RouteId, options: {
-  baseUrl?: string
-  signal?: AbortSignal
-  fetchImpl?: typeof fetch
-} = {}): Promise<HistoricalRoute> {
-  const baseUrl = options.baseUrl ?? import.meta.env.BASE_URL
-  const url = `${baseUrl.replace(/\/?$/, '/')}data/a3/${ROUTES[id].filename}`
-  const response = await (options.fetchImpl ?? fetch)(url, { signal: options.signal })
+export async function loadRoute(entry: CatalogEntry, options: LoadOptions = {}): Promise<HistoricalRoute> {
+  const id = entry.id
+  if (entry.status !== 'candidate' || !entry.geometry || entry.geometry.file !== `${id}-candidate.geojson` || !/^[A-Z]+[1-9]\d*-[12]$/.test(id)) {
+    throw new RouteDataError(`${id}: no hay geometría utilizable`)
+  }
+  const response = await (options.fetchImpl ?? fetch)(dataUrl(entry.geometry.file, options.baseUrl), { signal: options.signal })
   if (!response.ok) throw new RouteDataError(`${id}: no se pudo cargar el recorrido (HTTP ${response.status})`)
+  const bytes = await response.arrayBuffer()
+  await verifyHash(bytes, entry.geometry.sha256, id)
   let input: unknown
-  try {
-    input = await response.json()
-  } catch (error) {
-    if (options.signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
+  try { input = JSON.parse(new TextDecoder().decode(bytes)) } catch {
     throw new RouteDataError(`${id}: el archivo no contiene JSON válido`)
   }
-  return parseCandidate(input, id)
+  return parseCandidate(input, entry)
 }

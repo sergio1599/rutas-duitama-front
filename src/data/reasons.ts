@@ -1,0 +1,10 @@
+const labels: Record<string, string> = {
+  missing_order_evidence: 'Falta evidencia histórica del orden y orientación de los segmentos.',
+  source_unreadable: 'No se pudo leer el archivo de origen.',
+  source_invalid: 'El archivo de origen no tiene una estructura compatible.',
+  evidence_invalid: 'La evidencia histórica no es compatible.',
+  evidence_incompatible: 'La evidencia no corresponde a este origen.',
+  evidence_ambiguous: 'La evidencia permite más de un recorrido.',
+  geometry_disconnected: 'Los segmentos documentados no forman un recorrido continuo.',
+}
+export const reasonLabel = (code: string): string => labels[code] ?? `Motivo de revisión: ${code.replaceAll('_', ' ')}.`

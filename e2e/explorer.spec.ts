@@ -1,11 +1,13 @@
 import { expect, test as base } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { createHash } from 'node:crypto'
+import { dynamicFixture } from '../src/test/catalogFixtures'
 import { readFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const tileOrigin = 'https://tiles.a3.test'
 const tiles = /^https:\/\/tiles\.a3\.test\//
-const screenshots = '.superpowers/sdd/2026-10-03-explorador-a3/screenshots'
+const screenshots = '.superpowers/sdd/2026-10-04-catalogo-historico/screenshots'
 const test = base.extend<{ isolatedNetwork: void }>({
   isolatedNetwork: [async ({ page, baseURL }, use) => {
     const localOrigin = new URL(baseURL!).origin
@@ -35,7 +37,7 @@ test('uses only fixture tiles regardless of inherited provider configuration', a
 })
 
 async function expectHistoricalEndpoints(page: Page, id: 'A3-1' | 'A3-2') {
-  const candidate = JSON.parse(readFileSync(`public/data/a3/${id}-candidate.geojson`, 'utf8'))
+  const candidate = JSON.parse(readFileSync(`public/data/catalog/${id}-candidate.geojson`, 'utf8'))
   const coordinates: number[][] = candidate.features[0].geometry.coordinates
   await expect(page.locator('.leaflet-tile-loaded').first()).toBeVisible()
   const rendered = await page.locator('.leaflet-overlay-pane path').evaluate(element => {
@@ -69,10 +71,10 @@ test('both directions, persistent map, keyboard fit, resize and subdirectory ass
   page.on('pageerror', error => errors.push(error.message))
   page.on('request', request => { if (request.url().includes('/data/')) requests.push(request.url()) })
   await page.goto('./')
-  await expect(page.getByRole('heading', { name: 'Explorador A3' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Catálogo histórico' })).toBeVisible()
   const map = page.locator('.leaflet-container')
   const line = page.locator('.leaflet-overlay-pane path')
-  const selector = page.getByRole('combobox')
+  const selector = page.getByRole('combobox', { name: 'Sentido del recorrido' })
   await expect(line).toHaveCount(1)
   await expect(page.getByRole('region', { name: 'Detalle del recorrido' })).toContainText('Cerro Pino → San Luis')
   const original = await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)
@@ -121,8 +123,8 @@ test('both directions, persistent map, keyboard fit, resize and subdirectory ass
   await expect.poll(() => map.evaluate(element => element.clientWidth)).toBeLessThan(540)
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   expect((await map.boundingBox())!.height).toBeGreaterThan(250)
-  expect(requests).toHaveLength(2)
-  expect(requests.every(url => url.includes('/piloto/data/a3/'))).toBe(true)
+  expect(requests).toHaveLength(4)
+  expect(requests.every(url => url.includes('/piloto/data/catalog/'))).toBe(true)
   const brokenAssets = await page.locator('script[src], link[rel=stylesheet]').evaluateAll(elements => elements.map(e => e.getAttribute('src') || e.getAttribute('href')).filter(url => !url?.startsWith('/piloto/')))
   expect(brokenAssets).toEqual([])
   expect(errors).toEqual([])
@@ -130,15 +132,15 @@ test('both directions, persistent map, keyboard fit, resize and subdirectory ass
 
 test('invalid selection clears its line; keyboard retry preserves map', async ({ page }) => {
   let invalid = true
-  await page.route('**/data/a3/A3-2-candidate.geojson', route => route.fulfill({
-    contentType: 'application/json', body: invalid ? '{"type":"FeatureCollection","features":[]}' : readFileSync('public/data/a3/A3-2-candidate.geojson', 'utf8'),
+  await page.route('**/data/catalog/A3-2-candidate.geojson', route => route.fulfill({
+    contentType: 'application/json', body: invalid ? '{"type":"FeatureCollection","features":[]}' : readFileSync('public/data/catalog/A3-2-candidate.geojson', 'utf8'),
   }))
   await page.goto('./')
   const map = page.locator('.leaflet-container')
   const line = page.locator('.leaflet-overlay-pane path')
   await expect(line).toHaveCount(1)
   const original = await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)
-  await page.getByRole('combobox').selectOption('A3-2')
+  await page.getByRole('combobox', { name: 'Sentido del recorrido' }).selectOption('A3-2')
   await expect(line).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Detalle del recorrido' })).toHaveCount(0)
   await expect(page.getByRole('status')).toContainText('A3-2')
@@ -161,4 +163,74 @@ test('failed background keeps route, detail, warning and attribution readable', 
   await expect(page.locator('.leaflet-control-attribution').getByRole('link', { name: /OpenStreetMap/ })).toBeVisible()
   mkdirSync(screenshots, { recursive: true })
   await page.screenshot({ path: `${screenshots}/${info.project.name}-background-error.png`, fullPage: true })
+})
+
+test('catalog-defined non-A3 candidate, native route keyboard and pending metadata without geometry requests', async ({ page }) => {
+  const { catalog, bytes } = dynamicFixture()
+  const pending = catalog.routes.find((entry: { id: string }) => entry.id === 'A1-1')
+  pending.from = pending.to = pending.operator = null
+  pending.source.timestamp = pending.source.license = pending.source.sha256 = null
+  pending.reasons = ['source_unreadable', 'future_reason']
+  const catalogBytes = JSON.stringify(catalog)
+  const manifest = JSON.parse(readFileSync('public/data/catalog/manifest.json', 'utf8'))
+  manifest.catalog_sha256 = createHash('sha256').update(catalogBytes).digest('hex')
+  await page.route('**/data/catalog/manifest.json', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(manifest) }))
+  await page.route('**/data/catalog/catalog.json', route => route.fulfill({ contentType: 'application/json', body: catalogBytes }))
+  await page.route('**/data/catalog/A12-1-candidate.geojson', route => route.fulfill({ contentType: 'application/json', body: bytes }))
+  const geometryRequests: string[] = []
+  page.on('request', request => { if (request.url().endsWith('-candidate.geojson')) geometryRequests.push(request.url()) })
+  await page.goto('./')
+  const map = page.locator('.leaflet-container')
+  const line = page.locator('.leaflet-overlay-pane path')
+  await expect(line).toHaveCount(1)
+  const original = await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)
+  const routes = page.getByRole('combobox', { name: 'Ruta histórica' })
+  expect(await routes.locator('option').allTextContents()).toEqual(['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'A10', 'A11', 'A12', 'A13', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'C1', 'C2', 'C3', 'C5', 'C7', 'C8'])
+  await routes.selectOption('A12')
+  await expect(page.getByRole('status')).toContainText('A12-1 disponible')
+  await expect(page.getByRole('region', { name: 'Detalle del recorrido' })).toContainText('Sin documentar')
+  await expect(line).toHaveCount(1)
+  // Native keyboard route selection keeps focus and resets to the first direction.
+  await routes.focus()
+  await routes.press('Home')
+  await routes.press('Enter')
+  await expect(routes).toHaveValue('A1')
+  await expect(routes).toBeFocused()
+  await expect(page.getByRole('combobox', { name: 'Sentido del recorrido' })).toHaveValue('A1-1')
+  await expect(line).toHaveCount(0)
+  const detail = page.getByRole('region', { name: 'Detalle del recorrido' })
+  await expect(detail).toContainText('Pendiente de revisión')
+  await expect(detail).toContainText('No se pudo leer el archivo de origen')
+  await expect(detail).toContainText('future reason')
+  await expect(detail).not.toContainText('1970')
+  await expect(page.getByRole('button', { name: 'Ver recorrido completo' })).toBeDisabled()
+  expect(geometryRequests.map(url => new URL(url).pathname)).toEqual(['/piloto/data/catalog/A3-1-candidate.geojson', '/piloto/data/catalog/A12-1-candidate.geojson'])
+  expect(await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)).toBe(original)
+})
+
+test('a candidate selected before pending cannot restore its line when the response is released late', async ({ page }) => {
+  let release!: () => void
+  let requested!: () => void
+  const requestStarted = new Promise<void>(resolve => { requested = resolve })
+  const held = new Promise<void>(resolve => { release = resolve })
+  let delivered!: () => void
+  const responseDelivered = new Promise<void>(resolve => { delivered = resolve })
+  await page.route('**/data/catalog/A3-1-candidate.geojson', async route => {
+    requested()
+    await held
+    await route.fulfill({ contentType: 'application/json', body: readFileSync('public/data/catalog/A3-1-candidate.geojson', 'utf8') })
+    delivered()
+  })
+  await page.goto('./')
+  await requestStarted
+  const map = page.locator('.leaflet-container')
+  const original = await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)
+  await page.getByRole('combobox', { name: 'Ruta histórica' }).selectOption('A1')
+  await expect(page.getByRole('status')).toContainText('A1-1: Pendiente')
+  release()
+  await responseDelivered
+  await expect(page.getByRole('region', { name: 'Detalle del recorrido' })).toContainText('A1-1')
+  await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Ver recorrido completo' })).toBeDisabled()
+  expect(await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)).toBe(original)
 })
