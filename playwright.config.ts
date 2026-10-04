@@ -14,7 +14,7 @@ export default defineConfig({
       VITE_TILE_URL: 'https://tiles.a3.test/{z}/{x}/{y}.png',
       VITE_TILE_ATTRIBUTION: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     },
-    command: `${node} node_modules/vite/bin/vite.js build --base=/piloto/ && ${node} node_modules/vite/bin/vite.js preview --base=/piloto/ --host 127.0.0.1 --port 4175 --strictPort`,
+    command: `${node} node_modules/vite/bin/vite.js build --base=/piloto/ --outDir=dist-e2e && ${node} node_modules/vite/bin/vite.js preview --base=/piloto/ --outDir=dist-e2e --host 127.0.0.1 --port 4175 --strictPort`,
     url: 'http://127.0.0.1:4175/piloto/', reuseExistingServer: false, timeout: 60000,
   },
 })

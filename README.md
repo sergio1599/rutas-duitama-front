@@ -44,6 +44,8 @@ Si las teselas fallan, el mapa muestra un aviso y conserva la línea, el detalle
 
 `npm run test:e2e` compila y arranca su propio preview bajo `/piloto/`, con Chromium en 390×844 y 1280×800 y un worker. Su compilación fija un proveedor de prueba (`https://tiles.a3.test`) y atribución conocida, prevaleciendo sobre variables heredadas o `.env.local` sin editar esos archivos. Intercepta las teselas para servir `e2e/fixtures/tile.png` o simular un error; bloquea y falla ante cualquier otra solicitud externa, sin llamar al servicio público. Verifica sentidos, extremos geográficos, persistencia del mapa, carga inválida/reintento, encuadre, teclado, tamaño y atribución. Las capturas de revisión quedan en `.superpowers/`, ignorada. La revisión visual local comprobó ambos sentidos y el fallo de fondo en móvil/escritorio usando el fondo sintético de prueba.
 
+La compilación y el preview de E2E usan exclusivamente `dist-e2e/`, ignorado por Git. Conservan intacto `dist/`, que sigue siendo la salida de `npm run build` y la entrada de `npm run preview` para producción.
+
 El flujo CI de push/PR usa Node 24, permisos de lectura, instalación limpia, verificaciones de datos/TypeScript/lint, pruebas, compilación y Chromium. No publica ni despliega.
 
 ## Datos históricos
