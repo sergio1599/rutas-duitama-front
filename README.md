@@ -43,7 +43,7 @@ Las pruebas de interfaz ejecutan el hook, el adaptador, WebCrypto y Leaflet real
 
 `npm run test:e2e` compila y arranca su propio preview bajo `/piloto/`, en Chromium 390×844 y 1280×800, con un worker. Usa exclusivamente `dist-e2e/`, conservando `dist/`. Fija teselas de prueba de `https://tiles.a3.test`, sirve el PNG local o simula fallos y bloquea cualquier otra solicitud externa. Conserva las ocho comprobaciones del piloto (cuatro casos en dos tamaños) y añade un candidato sintético distinto de A3 y transiciones candidato→pendiente. Las fixtures sintéticas no se distribuyen como datos históricos. Las capturas quedan bajo `.superpowers/`, ignorada.
 
-Validación local de este incremento: pruebas unitarias, tipos, lint, datos y compilación pueden ejecutarse usando Node 24 cacheado y los cargadores nativos de Vite/Vitest. La ejecución de Playwright y la revisión visual están pendientes en este entorno: el sandbox bloquea los procesos hijos y la automatización de navegador no dispone de ninguna superficie. No se generaron ni revisaron capturas nuevas. La configuración CI permanece para una ejecución sin esas restricciones; no se afirma un resultado de CI ni publicación.
+Validación local de este incremento con Node 24: 117 pruebas unitarias y los 12 escenarios Playwright pasan; tipos, lint, verificación de datos y build estándar pasan. Tras resolver las restricciones iniciales de ejecución, se generaron capturas y se revisó A3-1 en escritorio y móvil con teselas fixture. Los resultados de CI se comprueban por separado en GitHub.
 
 ## Alcance y flujo
 
