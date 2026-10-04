@@ -35,6 +35,7 @@ describe('A3 explorer', () => {
     expect(details).toHaveTextContent('Tundama')
     expect(details).toHaveTextContent(/Extracción del origen.*2016/)
     expect(within(details).getByRole('link', { name: /Ver evidencia/ })).toHaveAttribute('href', expect.stringContaining('https://'))
+    expect(within(details).getByRole('link', { name: 'ODbL' })).toHaveAttribute('href', 'https://opendatacommons.org/licenses/odbl/1-0/')
     expect(screen.getByRole('region', { name: 'Mapa del recorrido histórico' })).toHaveTextContent('A3-1')
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'A3-2' } })
     expect(screen.queryByRole('region', { name: 'Detalle del recorrido' })).not.toBeInTheDocument()
@@ -43,7 +44,7 @@ describe('A3 explorer', () => {
     expect(screen.getByRole('region', { name: 'Detalle del recorrido' })).toHaveTextContent('San Luis → Cerro Pino')
     expect(screen.getByRole('status')).toHaveTextContent(/A3-2.*disponible/)
     expect(screen.getByText(/solicitan el descenso/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /OpenStreetMap/ })).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright')
+    expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: /OpenStreetMap/ })).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright')
   })
 
   it('keeps A3-2 detail and viewport when an earlier A3-1 HTTP response arrives late', async () => {

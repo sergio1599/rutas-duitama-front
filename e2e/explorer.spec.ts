@@ -1,0 +1,139 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { readFileSync, mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+const tiles = /^https:\/\/tile\.openstreetmap\.org\//
+const screenshots = '.superpowers/sdd/2026-10-03-explorador-a3/screenshots'
+test.beforeEach(async ({ page }) => {
+  await page.route(tiles, route => route.fulfill({ path: resolve('e2e/fixtures/tile.png'), contentType: 'image/png' }))
+})
+
+async function expectHistoricalEndpoints(page: Page, id: 'A3-1' | 'A3-2') {
+  const candidate = JSON.parse(readFileSync(`public/data/a3/${id}-candidate.geojson`, 'utf8'))
+  const coordinates: number[][] = candidate.features[0].geometry.coordinates
+  await expect(page.locator('.leaflet-tile-loaded').first()).toBeVisible()
+  const rendered = await page.locator('.leaflet-overlay-pane path').evaluate(element => {
+    const path = element as SVGPathElement
+    const numbers = path.getAttribute('d')!.match(/-?\d+(?:\.\d+)?/g)!.map(Number)
+    const transform = path.getScreenCTM()!
+    return [[numbers[0], numbers[1]], numbers.slice(-2)].map(([x, y]) => {
+      const point = new DOMPoint(x, y).matrixTransform(transform)
+      return [point.x, point.y]
+    })
+  })
+  const tile = page.locator('.leaflet-tile-loaded').first()
+  const anchor = await tile.boundingBox()
+  const url = await tile.getAttribute('src')
+  const [, z, x, y] = /\/(\d+)\/(\d+)\/(\d+)\.png/.exec(url!)!.map(Number)
+  // Independent Web Mercator projection anchors source [longitude,latitude] to a rendered tile.
+  for (const [index, coordinate] of [coordinates[0], coordinates.at(-1)!].entries()) {
+    const [longitude, latitude] = coordinate
+    const sine = Math.sin(latitude * Math.PI / 180)
+    const scale = 256 * 2 ** z
+    const expectedX = anchor!.x + (longitude + 180) / 360 * scale - x * 256
+    const expectedY = anchor!.y + (0.5 - Math.log((1 + sine) / (1 - sine)) / (4 * Math.PI)) * scale - y * 256
+    expect(Math.abs(rendered[index][0] - expectedX)).toBeLessThan(2)
+    expect(Math.abs(rendered[index][1] - expectedY)).toBeLessThan(2)
+  }
+}
+
+test('both directions, persistent map, keyboard fit, resize and subdirectory assets', async ({ page }, info) => {
+  const requests: string[] = []
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('request', request => { if (request.url().includes('/data/')) requests.push(request.url()) })
+  await page.goto('./')
+  await expect(page.getByRole('heading', { name: 'Explorador A3' })).toBeVisible()
+  const map = page.locator('.leaflet-container')
+  const line = page.locator('.leaflet-overlay-pane path')
+  const selector = page.getByRole('combobox')
+  await expect(line).toHaveCount(1)
+  await expect(page.getByRole('region', { name: 'Detalle del recorrido' })).toContainText('Cerro Pino → San Luis')
+  const original = await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)
+  const firstPath = await line.getAttribute('d')
+  await expectHistoricalEndpoints(page, 'A3-1')
+  // Bounds must keep the rendered historical endpoints in the map viewport.
+  const box = await line.boundingBox()
+  const frame = await map.boundingBox()
+  if (info.project.name === 'mobile') {
+    await expect(selector).toBeInViewport()
+    await expect(page.getByText('Recorrido histórico de 2016. Operación actual sin confirmar')).toBeInViewport()
+    const visibleHeight = Math.max(0, Math.min(box!.y + box!.height, page.viewportSize()!.height) - Math.max(box!.y, 0))
+    expect(visibleHeight).toBeGreaterThan(box!.height * 0.6)
+  }
+  expect(box!.width).toBeGreaterThan(30)
+  expect(box!.height).toBeGreaterThan(30)
+  expect(box!.x).toBeGreaterThanOrEqual(frame!.x)
+  expect(box!.y).toBeGreaterThanOrEqual(frame!.y)
+  mkdirSync(screenshots, { recursive: true })
+  await page.screenshot({ path: `${screenshots}/${info.project.name}-a3-1.png`, fullPage: true })
+  await selector.focus()
+  await selector.press('ArrowDown')
+  await selector.press('Enter')
+  await expect(selector).toHaveValue('A3-2')
+  await expect(selector).toBeFocused()
+  await expect(page.getByRole('region', { name: 'Detalle del recorrido' })).toContainText('San Luis → Cerro Pino')
+  await expect(line).toHaveCount(1)
+  await expect(line).not.toHaveAttribute('d', firstPath!)
+  await expectHistoricalEndpoints(page, 'A3-2')
+  expect(await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)).toBe(original)
+  await page.screenshot({ path: `${screenshots}/${info.project.name}-a3-2.png`, fullPage: true })
+  await map.scrollIntoViewIfNeeded()
+  const beforePan = await line.getAttribute('d')
+  const area = await map.boundingBox()
+  await page.mouse.move(area!.x + 100, area!.y + 100)
+  await page.mouse.down()
+  await page.mouse.move(area!.x + 280, area!.y + 180, { steps: 12 })
+  await page.mouse.up()
+  await expect(line).not.toHaveAttribute('d', beforePan!)
+  const fit = page.getByRole('button', { name: 'Ver recorrido completo' })
+  await fit.focus()
+  await fit.press('Enter')
+  await expect(fit).toBeFocused()
+  await expect(line).toHaveAttribute('d', beforePan!)
+  await page.setViewportSize({ width: 540, height: 900 })
+  await expect.poll(() => map.evaluate(element => element.clientWidth)).toBeLessThan(540)
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  expect((await map.boundingBox())!.height).toBeGreaterThan(250)
+  expect(requests).toHaveLength(2)
+  expect(requests.every(url => url.includes('/piloto/data/a3/'))).toBe(true)
+  const brokenAssets = await page.locator('script[src], link[rel=stylesheet]').evaluateAll(elements => elements.map(e => e.getAttribute('src') || e.getAttribute('href')).filter(url => !url?.startsWith('/piloto/')))
+  expect(brokenAssets).toEqual([])
+  expect(errors).toEqual([])
+})
+
+test('invalid selection clears its line; keyboard retry preserves map', async ({ page }) => {
+  let invalid = true
+  await page.route('**/data/a3/A3-2-candidate.geojson', route => route.fulfill({
+    contentType: 'application/json', body: invalid ? '{"type":"FeatureCollection","features":[]}' : readFileSync('public/data/a3/A3-2-candidate.geojson', 'utf8'),
+  }))
+  await page.goto('./')
+  const map = page.locator('.leaflet-container')
+  const line = page.locator('.leaflet-overlay-pane path')
+  await expect(line).toHaveCount(1)
+  const original = await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)
+  await page.getByRole('combobox').selectOption('A3-2')
+  await expect(line).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Detalle del recorrido' })).toHaveCount(0)
+  await expect(page.getByRole('status')).toContainText('A3-2')
+  invalid = false
+  const retry = page.getByRole('button', { name: 'Reintentar carga' })
+  await retry.focus()
+  await retry.press('Enter')
+  await expect(line).toHaveCount(1)
+  await expect(page.getByRole('region', { name: 'Detalle del recorrido' })).toContainText('A3-2')
+  expect(await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)).toBe(original)
+})
+
+test('failed background keeps route, detail, warning and attribution readable', async ({ page }, info) => {
+  await page.route(tiles, route => route.abort('failed'))
+  await page.goto('./')
+  await expect(page.getByText(/Fondo del mapa no disponible/)).toBeVisible()
+  await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(1)
+  await expect(page.getByRole('region', { name: 'Detalle del recorrido' })).toContainText('Cerro Pino → San Luis')
+  await expect(page.getByText('Recorrido histórico de 2016. Operación actual sin confirmar')).toBeVisible()
+  await expect(page.locator('.leaflet-control-attribution').getByRole('link', { name: /OpenStreetMap/ })).toBeVisible()
+  mkdirSync(screenshots, { recursive: true })
+  await page.screenshot({ path: `${screenshots}/${info.project.name}-background-error.png`, fullPage: true })
+})

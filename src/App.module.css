@@ -28,6 +28,18 @@
 .footer { border-top: 1px solid var(--border); margin-top: 1.25rem; padding: 1.2rem 0; font-size: .75rem; color: var(--muted); }
 .footer p { margin-bottom: 0; }
 
+@media (max-width: 47.99rem) {
+  .header { padding: .9rem 0; }
+  .intro { padding-top: 1.1rem; }
+  .eyebrow { margin-bottom: .5rem; }
+  .subtitle { margin-bottom: 1rem; }
+  .notice { padding: .65rem .85rem; margin-bottom: 1rem; }
+  .selection { padding: 1rem; }
+  .selectionHint { margin-bottom: .75rem; }
+  .loadStatus { margin-top: .65rem; }
+  .selectionNote { display: none; }
+}
+
 @media (min-width: 48rem) {
   .app { padding: 0 2rem; }
   .header { justify-content: space-between; }

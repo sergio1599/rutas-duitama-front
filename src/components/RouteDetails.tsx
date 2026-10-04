@@ -20,7 +20,7 @@ export function RouteDetails({ route }: { route: HistoricalRoute }): ReactElemen
         <div><dt>Operador histórico</dt><dd>{route.operator}</dd></div>
         <div><dt>Extracción del origen</dt><dd><time dateTime={route.sourceTimestamp}>{extractionDate}</time></dd></div>
         <div><dt>Estado actual</dt><dd>Operación sin confirmar</dd></div>
-        <div><dt>Licencia de los datos</dt><dd>{route.license}</dd></div>
+        <div><dt>Licencia de los datos</dt><dd>Datos de <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> bajo <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>.</dd></div>
       </dl>
       <p className={styles.sourceNote}>La fecha corresponde a la extracción del origen, no a una verificación del servicio.</p>
       <a href={route.sourceRef}>Ver evidencia del recorrido {route.id}</a>
