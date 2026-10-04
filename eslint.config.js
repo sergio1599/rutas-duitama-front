@@ -3,7 +3,7 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 export default [
-  { ignores: ['dist/**', 'node_modules/**', '.superpowers/**', '.worktrees/**'] },
+  { ignores: ['dist/**', 'dist-e2e/**', 'node_modules/**', '.superpowers/**', '.worktrees/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   { files: ['**/*.{js,mjs,ts,tsx}'], languageOptions: { globals: { ...globals.browser, ...globals.node } } },
