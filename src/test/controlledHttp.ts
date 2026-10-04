@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { createHash, webcrypto } from 'node:crypto'
 import { vi } from 'vitest'
+import { catalogFixture } from './catalogFixtures'
 import type { RouteId } from '../data/types'
 
 type PendingRequest = {
@@ -16,7 +17,7 @@ export { catalogFixture, catalogEntry, dynamicFixture } from './catalogFixtures'
 export function controlledHttp(options: { catalog?: unknown; autoCatalog?: boolean } = {}) {
   const requests: PendingRequest[] = []
   vi.stubGlobal('crypto', webcrypto)
-  const catalogBytes = options.catalog === undefined ? readFileSync('public/data/catalog/catalog.json', 'utf8') : JSON.stringify(options.catalog)
+  const catalogBytes = JSON.stringify(options.catalog ?? catalogFixture())
   const manifest = JSON.parse(readFileSync('public/data/catalog/manifest.json', 'utf8'))
   manifest.catalog_sha256 = createHash('sha256').update(catalogBytes).digest('hex')
   const autoCatalog = options.autoCatalog !== false

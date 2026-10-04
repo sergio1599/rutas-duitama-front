@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs'
 import { webcrypto } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { initialRoute, loadCatalog, parseCatalog, parseManifest, routeCodes, sourceLabel } from './catalog'
+import { catalogFixture } from '../test/catalogFixtures'
 
-const input = () => JSON.parse(readFileSync('public/data/catalog/catalog.json', 'utf8'))
+const input = catalogFixture
 afterEach(() => vi.unstubAllGlobals())
 
 describe('historical catalog contract', () => {

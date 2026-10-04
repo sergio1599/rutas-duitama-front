@@ -1,7 +1,7 @@
 import { expect, test as base } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { createHash } from 'node:crypto'
-import { dynamicFixture } from '../src/test/catalogFixtures'
+import { catalogFixture, dynamicFixture } from '../src/test/catalogFixtures'
 import { readFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -209,6 +209,11 @@ test('catalog-defined non-A3 candidate, native route keyboard and pending metada
 })
 
 test('a candidate selected before pending cannot restore its line when the response is released late', async ({ page }) => {
+  const catalogBytes = JSON.stringify(catalogFixture())
+  const manifest = JSON.parse(readFileSync('public/data/catalog/manifest.json', 'utf8'))
+  manifest.catalog_sha256 = createHash('sha256').update(catalogBytes).digest('hex')
+  await page.route('**/data/catalog/manifest.json', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(manifest) }))
+  await page.route('**/data/catalog/catalog.json', route => route.fulfill({ contentType: 'application/json', body: catalogBytes }))
   let release!: () => void
   let requested!: () => void
   const requestStarted = new Promise<void>(resolve => { requested = resolve })
@@ -232,5 +237,24 @@ test('a candidate selected before pending cannot restore its line when the respo
   await expect(page.getByRole('region', { name: 'Detalle del recorrido' })).toContainText('A1-1')
   await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Ver recorrido completo' })).toBeDisabled()
+  expect(await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)).toBe(original)
+})
+
+test('every shipped historical direction loads its real geometry into the persistent map', async ({ page }) => {
+  test.setTimeout(90000)
+  const catalog = JSON.parse(readFileSync('public/data/catalog/catalog.json', 'utf8'))
+  expect(catalog.routes).toHaveLength(52)
+  expect(catalog.routes.every((entry: { status: string }) => entry.status === 'candidate')).toBe(true)
+  await page.goto('./')
+  const map = page.locator('.leaflet-container')
+  await expect(page.getByRole('status')).toContainText('A3-1 disponible')
+  const original = await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)
+  for (const entry of catalog.routes) {
+    await page.getByRole('combobox', { name: 'Ruta histórica' }).selectOption(entry.route_code)
+    await page.getByRole('combobox', { name: 'Sentido del recorrido' }).selectOption(entry.id)
+    await expect(page.getByRole('status')).toContainText(`${entry.id} disponible`)
+    await expect(page.getByRole('region', { name: 'Detalle del recorrido' })).toContainText(entry.id)
+    await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(1)
+  }
   expect(await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)).toBe(original)
 })
