@@ -2,7 +2,7 @@ import type { CatalogEntry, HistoricalCatalog } from './types'
 
 export class RouteDataError extends Error { override name = 'RouteDataError' }
 export type CatalogManifest = { schema_version: 1; backend: { repository: string; commit: string }; catalog_sha256: string }
-export const BACKEND = { repository: 'https://github.com/sergio1599/rutas-duitama-back', commit: '8d70082d0cfc083880a9472f35d4f37b9e6bc387' }
+export const BACKEND = { repository: 'https://github.com/sergio1599/rutas-duitama-back', commit: 'c15f5332add179be9921079f04b0d8975d97fcf8' }
 const SOURCE = { repository: 'https://github.com/jhergon/jhergon.github.io', commit: '3c09710127d387425898de578a0a91134b2f221e' }
 const sha256 = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
 

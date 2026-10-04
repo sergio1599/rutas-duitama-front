@@ -4,7 +4,15 @@ import { parseCatalog } from '../data/catalog'
 import type { CatalogEntry } from '../data/types'
 
 export function catalogFixture() {
-  return JSON.parse(readFileSync('public/data/catalog/catalog.json', 'utf8'))
+  const catalog = JSON.parse(readFileSync('public/data/catalog/catalog.json', 'utf8'))
+  // Explicit mixed-state fixture preserves pending regressions as shipped data evolves.
+  for (const entry of catalog.routes) {
+    if (entry.route_code === 'A3') continue
+    entry.status = 'needs_review'
+    entry.geometry = null
+    entry.reasons = ['missing_order_evidence']
+  }
+  return catalog
 }
 export function catalogEntry(id: string): CatalogEntry {
   return parseCatalog(catalogFixture()).routes.find(entry => entry.id === id)!

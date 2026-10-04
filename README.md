@@ -2,7 +2,7 @@
 
 Catálogo de recorridos históricos urbanos de Duitama. Permite consultar 26 rutas y 52 sentidos, seleccionar ruta y sentido con controles nativos y explorar los trazados que cuentan con evidencia suficiente.
 
-**Recorrido histórico de 2016. Operación actual sin confirmar.** La entrega local contiene dos candidatos A3 y 50 sentidos pendientes de revisión. Los pendientes muestran sus extremos, operador, origen, fecha, licencia y motivos disponibles, sin dibujar una línea ni descargar geometría. Los datos ausentes se muestran como «Sin documentar».
+**Recorrido histórico de 2016. Operación actual sin confirmar.** La entrega contiene los 52 sentidos de las 26 rutas con geometría histórica auditada: 45 recuperados automáticamente y siete con revisión documentada de identidad por `ref` ausente. El explorador sigue admitiendo pendientes sin dibujar líneas ni descargar geometría; sus regresiones usan fixtures explícitas. Los datos ausentes se muestran como «Sin documentar».
 
 ## Desarrollo y comprobación
 
@@ -43,10 +43,12 @@ Las pruebas de interfaz ejecutan el hook, el adaptador, WebCrypto y Leaflet real
 
 `npm run test:e2e` compila y arranca su propio preview bajo `/piloto/`, en Chromium 390×844 y 1280×800, con un worker. Usa exclusivamente `dist-e2e/`, conservando `dist/`. Fija teselas de prueba de `https://tiles.a3.test`, sirve el PNG local o simula fallos y bloquea cualquier otra solicitud externa. Conserva las ocho comprobaciones del piloto (cuatro casos en dos tamaños) y añade un candidato sintético distinto de A3 y transiciones candidato→pendiente. Las fixtures sintéticas no se distribuyen como datos históricos. Las capturas quedan bajo `.superpowers/`, ignorada.
 
-Validación local de este incremento con Node 24: 117 pruebas unitarias y los 12 escenarios Playwright pasan; tipos, lint, verificación de datos y build estándar pasan. Tras resolver las restricciones iniciales de ejecución, se generaron capturas y se revisó A3-1 en escritorio y móvil con teselas fixture. Los resultados de CI se comprueban por separado en GitHub.
+Validación local de este incremento con Node 24: 117 pruebas unitarias y los 14 escenarios Playwright pasan; tipos, lint, verificación de datos y build estándar pasan. Tras resolver las restricciones iniciales de ejecución, se generaron capturas y se revisó A3-1 en escritorio y móvil con teselas fixture. Los resultados de CI se comprueban por separado en GitHub.
 
 ## Alcance y flujo
 
 React 19, TypeScript 6, Vite 8, Leaflet 1.9, React Leaflet 5, Vitest 5 y Playwright. El frontend sirve archivos estáticos y todavía no consume una API. El planificador, geocodificación, horarios, operación vigente y paraderos quedan para trabajos posteriores.
 
 Los cambios backend y frontend se revisan en sus respectivos repositorios mediante PR hacia `main`; este incremento no integra ni despliega automáticamente. El abordaje y descenso flexible se explica como contexto histórico sin inferir puntos seguros o permitidos.
+
+La prueba de datos distribuidos comprueba los 52 archivos reales. Un escenario de navegador recorre los 52 sentidos en cada viewport; las pruebas de pendientes usan un catálogo mixto explícito para conservar esas regresiones aunque la entrega ya no tenga pendientes geométricos.

@@ -172,7 +172,7 @@ describe('loadRoute', () => {
     const selected = entry('A3-1', data)
     selected.source.timestamp = selected.source.license = null
     const catalog = JSON.parse(readFileSync('public/data/catalog/catalog.json', 'utf8'))
-    catalog.routes = [selected, { ...productionCatalog.routes[0], source: { ...productionCatalog.routes[0].source, timestamp: null, license: null }, reasons: ['source_timestamp_invalid', 'source_license_invalid'] }]
+    catalog.routes = [selected, { ...productionCatalog.routes[0], status: 'needs_review', geometry: null, source: { ...productionCatalog.routes[0].source, timestamp: null, license: null }, reasons: ['source_timestamp_invalid', 'source_license_invalid'] }]
     const parsed = parseCatalog(catalog)
     const route = await loadRoute(parsed.routes.find(item => item.id === selected.id)!, { fetchImpl: async () => new Response(JSON.stringify(data)) })
     expect(route.sourceTimestamp).toBeNull()
@@ -234,7 +234,11 @@ describe('loadRoute', () => {
   it('refuses pending entries and unsafe filenames without requesting any geometry', async () => {
     const urls: string[] = []
     const fetchImpl: typeof fetch = async url => { urls.push(String(url)); return new Response('{}') }
-    await expect(loadRoute(productionCatalog.routes[0], { fetchImpl })).rejects.toThrow(/geometría utilizable/)
+    const pending = structuredClone(productionCatalog.routes[0])
+    pending.status = 'needs_review'
+    pending.geometry = null
+    pending.reasons = ['missing_order_evidence']
+    await expect(loadRoute(pending, { fetchImpl })).rejects.toThrow(/geometría utilizable/)
     const selected = entry()
     selected.geometry!.file = '../A3-1-candidate.geojson'
     await expect(loadRoute(selected, { fetchImpl })).rejects.toThrow(/geometría utilizable/)
@@ -244,7 +248,7 @@ describe('loadRoute', () => {
 
 describe('verify-data script', () => {
   it('accepts all bundled entries and exact bytes without a backend checkout', () => {
-    expect(verifyData()).toMatchObject({ entries: 52, candidates: 2, pending: 50 })
+    expect(verifyData()).toMatchObject({ entries: 52, candidates: 52, pending: 0 })
   })
   it.each(['bytes', 'catalog', 'source', 'timestamp', 'license', 'path', 'manifest'])('fails when %s no longer matches the audit', change => {
     const folder = mkdtempSync(join(tmpdir(), 'catalog-verification-'))
