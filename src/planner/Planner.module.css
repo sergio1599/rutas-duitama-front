@@ -1,0 +1,8 @@
+.planner,.results { padding: 1.25rem; background: #fff; border: 1px solid #d9e2e1; border-radius: .75rem; }
+.planner button,.results button,.planner select,.planner input { min-height: 44px; margin: .25rem 0; }
+.planner label { display: block; font-weight: 600; }
+.place { margin-block: 1rem; }
+.place input { width: 100%; }
+.place ul,.results ul { padding-left: 1.25rem; }
+.planner button,.results button { cursor: pointer; padding: .5rem .8rem; }
+.results button[aria-pressed=true] { outline: 2px solid #247a68; }
