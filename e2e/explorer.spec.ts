@@ -1,12 +1,37 @@
-import { expect, test } from '@playwright/test'
+import { expect, test as base } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { readFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-const tiles = /^https:\/\/tile\.openstreetmap\.org\//
+const tileOrigin = 'https://tiles.a3.test'
+const tiles = /^https:\/\/tiles\.a3\.test\//
 const screenshots = '.superpowers/sdd/2026-10-03-explorador-a3/screenshots'
-test.beforeEach(async ({ page }) => {
-  await page.route(tiles, route => route.fulfill({ path: resolve('e2e/fixtures/tile.png'), contentType: 'image/png' }))
+const test = base.extend<{ isolatedNetwork: void }>({
+  isolatedNetwork: [async ({ page, baseURL }, use) => {
+    const localOrigin = new URL(baseURL!).origin
+    const unexpectedRequests: string[] = []
+    // Abort unknown external requests before they can reach any real provider.
+    await page.route('**/*', async route => {
+      const url = new URL(route.request().url())
+      if (url.origin === localOrigin) return route.continue()
+      if (url.origin === tileOrigin) {
+        return route.fulfill({ path: resolve('e2e/fixtures/tile.png'), contentType: 'image/png' })
+      }
+      unexpectedRequests.push(url.href)
+      await route.abort('blockedbyclient')
+    })
+    await use(undefined)
+    expect(unexpectedRequests, 'No unexpected external request may escape the browser fixtures').toEqual([])
+  }, { auto: true }],
+})
+
+test('uses only fixture tiles regardless of inherited provider configuration', async ({ page }) => {
+  await page.goto('./')
+  await expect(page.locator('.leaflet-tile-loaded').first()).toBeVisible()
+  const sources = await page.locator('.leaflet-tile').evaluateAll(images => images.map(image => image.getAttribute('src')))
+  expect(sources.length).toBeGreaterThan(0)
+  expect(sources.every(url => new URL(url!).origin === 'https://tiles.a3.test')).toBe(true)
+  await expect(page.getByText(/Fondo del mapa no disponible/)).toHaveCount(0)
 })
 
 async function expectHistoricalEndpoints(page: Page, id: 'A3-1' | 'A3-2') {
