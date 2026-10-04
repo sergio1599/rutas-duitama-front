@@ -1,0 +1,36 @@
+# Dependencias
+node_modules/
+
+# Compilación y cachés
+dist/
+dist-ssr/
+.vite/
+*.tsbuildinfo
+
+# Pruebas
+coverage/
+playwright-report/
+test-results/
+
+# Variables locales y secretos
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.local
+
+# Registros
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Editor y sistema operativo
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.DS_Store
+Thumbs.db
+Desktop.ini
