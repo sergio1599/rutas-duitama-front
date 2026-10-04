@@ -17,7 +17,7 @@ La selección de versiones y la configuración del proyecto se realizarán duran
 
 El servicio se desarrolla en el repositorio privado [sergio1599/rutas-duitama-back](https://github.com/sergio1599/rutas-duitama-back).
 
-El diseño de referencia está en [docs/superpowers/specs/2026-10-03-rutas-duitama-design.md del backend](https://github.com/sergio1599/rutas-duitama-back/blob/main/docs/superpowers/specs/2026-10-03-rutas-duitama-design.md).
+El diseño de referencia está en [docs/architecture/2026-10-03-rutas-duitama-design.md del backend](https://github.com/sergio1599/rutas-duitama-back/blob/main/docs/architecture/2026-10-03-rutas-duitama-design.md).
 
 La integración se guiará por un contrato OpenAPI que se definirá en el backend. Todavía no hay un contrato publicado ni endpoints implementados que este frontend pueda consumir. Los cambios de contrato deberán coordinarse entre ambos repositorios mediante sus respectivos pull requests.
 
