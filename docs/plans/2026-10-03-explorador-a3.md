@@ -83,7 +83,7 @@ El plan tiene tres tareas con contratos secuenciales. Cada una incluye su config
 - [x] Implementar mapa y tamaño del contenedor, importar CSS de Leaflet, usar una sola instancia sin key ligada a selección. Representar extremos como inicio/fin histórico con símbolos propios CSS/SVG si se incluyen, nunca como paraderos. Estado del fondo empieza limpio, tileerror muestra aviso y load de una nueva tanda exitosa permite recuperación. Limpiar listeners y ResizeObserver. Atribución y botones no quedan cubiertos por el panel móvil.
 - [x] GREEN: `npm ci`, `npm run verify:data`, `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, `npx playwright install chromium`, `npm run test:e2e`. Revisar capturas de ambos tamaños, ambos sentidos y fallo de fondo; corregir defectos visuales reales, no crear pruebas que solo reproduzcan CSS.
 - [x] CI en push/PR: checkout y setup-node en majors estables verificados al implementar, Node 24, permisos `contents: read`, npm ci, typecheck/lint/test/build y Chromium instalado con `npx playwright install --with-deps chromium`; ejecutar test:e2e. No publicar ni desplegar. Documentar comandos, procedencia, dependencia del fondo de red y resultados visuales.
-- [ ] Commit, revisión de tarea y revisión integrada. Publicar rama y PR enlazado con los documentos; comprobar CI remoto antes de declarar completado. Conservar worktree para feedback.
+- [x] Commit, revisión de tarea y revisión integrada. Publicar rama y PR enlazado con los documentos; comprobar CI remoto antes de declarar completado. Conservar worktree para feedback.
 
 ## Autoevaluación del plan
 
