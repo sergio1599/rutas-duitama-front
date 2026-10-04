@@ -34,3 +34,7 @@ pnpm-debug.log*
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Agentes y copias de trabajo locales
+.superpowers/
+.worktrees/
