@@ -1,0 +1,11 @@
+.viewport { position: relative; isolation: isolate; }
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .9rem 1rem; background: #fff; }
+.caption { margin: 0; color: #315a58; font-size: .8rem; line-height: 1.5; }
+.caption strong { display: block; color: #183b3b; }
+.fit { flex-shrink: 0; max-width: 10rem; min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid #96b8b3; border-radius: .45rem; background: #f1f8f6; color: #145d57; font-size: .8rem; font-weight: 650; }
+.fit:hover { background: #e0f1eb; }
+.fit:disabled { cursor: default; opacity: .5; }
+.map { width: 100%; height: 20rem; background: #e9efea; font-family: inherit; }
+.tileNotice { position: absolute; z-index: 800; bottom: 2rem; left: .75rem; right: .75rem; margin: 0; padding: .6rem .8rem; border: 1px solid #d4b66e; border-radius: .35rem; background: #fffbeb; color: #714e0d; font-size: .8rem; line-height: 1.5; pointer-events: none; }
+@media (min-width: 48rem) { .map { height: 28rem; } }
+@media (max-width: 25rem) { .toolbar { padding: .75rem; gap: .5rem; } .fit { max-width: 8rem; } }
