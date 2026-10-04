@@ -3,14 +3,17 @@ node_modules/
 
 # Compilación y cachés
 dist/
+dist-e2e/
 dist-ssr/
 .vite/
 *.tsbuildinfo
+.eslintcache
 
 # Pruebas
 coverage/
 playwright-report/
 test-results/
+blob-report/
 
 # Variables locales y secretos
 .env
