@@ -7,6 +7,16 @@ const input = () => JSON.parse(readFileSync('public/data/catalog/catalog.json', 
 afterEach(() => vi.unstubAllGlobals())
 
 describe('historical catalog contract', () => {
+  it('accepts nullable candidate declarations without hiding a sanitized pending entry', () => {
+    const data = input()
+    const entry = data.routes.find((item: { id: string }) => item.id === 'A3-1')
+    entry.source.timestamp = entry.source.license = null
+    data.routes[0].source.timestamp = data.routes[0].source.license = null
+    data.routes[0].reasons = ['source_timestamp_invalid', 'source_license_invalid']
+    const catalog = parseCatalog(data)
+    expect(catalog.routes).toHaveLength(52)
+    expect(sourceLabel(catalog.routes.find(item => item.id === 'A3-1')!.source.license)).toBe('Sin documentar')
+  })
   it('keeps all 52 directions and orders route codes naturally', () => {
     const catalog = parseCatalog(input())
     expect(catalog.routes).toHaveLength(52)

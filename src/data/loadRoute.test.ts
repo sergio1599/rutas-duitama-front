@@ -17,6 +17,7 @@ const ref = 'https://api.openstreetmap.org/api/0.6/relation/6537685/19.json'
 
 function candidate() {
   const provenance = {
+    route_id: 'A3-1', route_code: 'A3', direction: 1,
     source_name: 'A3-1.geojson', source_sha256: SHA1,
     source_timestamp: '2016-10-01T18:56:02Z', license: 'OpenStreetMap contributors, ODbL 1.0',
     status: 'candidate', historical_candidate: true, operational_validity: 'unverified',
@@ -41,6 +42,16 @@ function entry(id = 'A3-1', data = candidate()): CatalogEntry {
 const productionCatalog = parseCatalog(JSON.parse(readFileSync('public/data/catalog/catalog.json', 'utf8')))
 
 describe('parseCandidate', () => {
+  it('accepts equal null declarations in both provenance locations', () => {
+    const input = candidate()
+    for (const metadata of [input.provenance, input.features[0].properties]) {
+      Reflect.set(metadata, 'source_timestamp', null)
+      Reflect.set(metadata, 'license', null)
+    }
+    const selected = entry('A3-1', input)
+    selected.source.timestamp = selected.source.license = null
+    expect(parseCandidate(input, selected)).toMatchObject({ sourceTimestamp: null, license: null })
+  })
   it('converts longitude/latitude and retains source attribution and historical labels', () => {
     expect(parseCandidate(candidate(), entry())).toEqual({
       id: 'A3-1', from: 'Cerro Pino', to: 'San Luis', operator: 'Tundama',
@@ -144,6 +155,38 @@ describe('parseCandidate', () => {
 })
 
 describe('loadRoute', () => {
+  it.each(['provenance', 'properties'] as const)('rejects every explicit identity contradiction in %s with matching digest', async location => {
+    for (const [field, value] of Object.entries({ route_id: 'B7-2', route_code: 'B7', direction: 2 })) {
+      const data = candidate()
+      Reflect.set(location === 'provenance' ? data.provenance : data.features[0].properties, field, value)
+      await expect(loadRoute(entry('A3-1', data), { fetchImpl: async () => new Response(JSON.stringify(data)) }), field).rejects.toThrow(RouteDataError)
+    }
+  })
+
+  it('loads an evidenced candidate with unknown source declarations from a mixed catalog', async () => {
+    const data = candidate()
+    for (const metadata of [data.provenance, data.features[0].properties]) {
+      Reflect.set(metadata, 'source_timestamp', null)
+      Reflect.set(metadata, 'license', null)
+    }
+    const selected = entry('A3-1', data)
+    selected.source.timestamp = selected.source.license = null
+    const catalog = JSON.parse(readFileSync('public/data/catalog/catalog.json', 'utf8'))
+    catalog.routes = [selected, { ...productionCatalog.routes[0], source: { ...productionCatalog.routes[0].source, timestamp: null, license: null }, reasons: ['source_timestamp_invalid', 'source_license_invalid'] }]
+    const parsed = parseCatalog(catalog)
+    const route = await loadRoute(parsed.routes.find(item => item.id === selected.id)!, { fetchImpl: async () => new Response(JSON.stringify(data)) })
+    expect(route.sourceTimestamp).toBeNull()
+    expect(route.license).toBeNull()
+    expect(parsed.routes).toHaveLength(2)
+  })
+
+  it.each(['provenance', 'properties'] as const)('rejects null/known source disagreement in %s with matching digest', async location => {
+    for (const field of ['source_timestamp', 'license']) {
+      const data = candidate()
+      Reflect.set(location === 'provenance' ? data.provenance : data.features[0].properties, field, null)
+      await expect(loadRoute(entry('A3-1', data), { fetchImpl: async () => new Response(JSON.stringify(data)) })).rejects.toThrow(RouteDataError)
+    }
+  })
   it.each([['/piloto/', '/piloto/data/catalog/A3-1-candidate.geojson'], ['/piloto', '/piloto/data/catalog/A3-1-candidate.geojson'], ['/', '/data/catalog/A3-1-candidate.geojson']])('loads valid data under base %s', async (baseUrl, expectedUrl) => {
     let requested: unknown
     const fetchImpl: typeof fetch = async (url) => { requested = url; return new Response(JSON.stringify(candidate())) }

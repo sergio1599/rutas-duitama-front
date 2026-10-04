@@ -27,7 +27,7 @@ La selección inicial es A3-1 cuando existe; de lo contrario, el primer sentido 
 
 ## Datos locales y contrato
 
-`public/data/catalog/` contiene el catálogo completo y únicamente los dos GeoJSON candidatos, copiados byte por byte del backend `sergio1599/rutas-duitama-back`, commit `b0f54f0aad56201d2175f319ec025d6de9f6a419`. El [manifiesto](public/data/catalog/manifest.json) fija ese commit y el SHA256 del catálogo. La fuente original es `jhergon/jhergon.github.io`, commit `3c09710127d387425898de578a0a91134b2f221e`; es un commit distinto del de implementación backend.
+`public/data/catalog/` contiene el catálogo completo y únicamente los dos GeoJSON candidatos, copiados byte por byte del backend `sergio1599/rutas-duitama-back`, commit `8d70082d0cfc083880a9472f35d4f37b9e6bc387`. El [manifiesto](public/data/catalog/manifest.json) fija ese commit y el SHA256 del catálogo. La fuente original es `jhergon/jhergon.github.io`, commit `3c09710127d387425898de578a0a91134b2f221e`; es un commit distinto del de implementación backend.
 
 El navegador primero valida el manifiesto y el SHA256 de los bytes del catálogo mediante WebCrypto. Solo descarga la geometría del candidato seleccionado y valida su SHA256, identidad, procedencia, evidencia, fecha, licencia y coordenadas contra la entrada elegida. Los nombres de geometría son basenames seguros `<id>-candidate.geojson`. No se precargan todos los trazados, no se consulta GitHub desde el navegador y no se incluyen credenciales, paraderos inferidos ni geometría inventada.
 

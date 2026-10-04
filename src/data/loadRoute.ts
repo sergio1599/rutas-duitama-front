@@ -23,10 +23,12 @@ function metadata(value: unknown, entry: CatalogEntry) {
   if (data.status !== 'candidate' || data.historical_candidate !== true || data.operational_validity !== 'unverified') {
     throw new RouteDataError(`${id}: el recorrido no es un candidato histórico sin verificar`)
   }
-  if (data.source_name !== `${id}.geojson` || data.source_sha256 !== entry.source.sha256) {
+  if (data.route_id !== id || data.route_code !== entry.route_code || data.direction !== entry.direction ||
+      data.source_name !== `${id}.geojson` || data.source_sha256 !== entry.source.sha256) {
     throw new RouteDataError(`${id}: el origen corresponde a otra ruta`)
   }
-  if (!isoTimestamp(data.source_timestamp) || data.source_timestamp !== entry.source.timestamp || typeof data.license !== 'string' || !data.license.trim() || data.license !== entry.source.license) {
+  if (!(data.source_timestamp === null || isoTimestamp(data.source_timestamp)) || data.source_timestamp !== entry.source.timestamp ||
+      !(data.license === null || (typeof data.license === 'string' && data.license.trim())) || data.license !== entry.source.license) {
     throw new RouteDataError(`${id}: fecha o licencia del origen inválida`)
   }
   const evidence = record(data.evidence, `${id}: evidencia`)

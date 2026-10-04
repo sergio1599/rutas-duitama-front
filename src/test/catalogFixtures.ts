@@ -19,6 +19,11 @@ export function dynamicFixture() {
   entry.from = entry.to = entry.operator = null
   entry.source.name = 'A12-1.geojson'
   data.provenance.source_name = data.features[0].properties.source_name = entry.source.name
+  for (const metadata of [data.provenance, data.features[0].properties]) {
+    metadata.route_id = entry.id
+    metadata.route_code = entry.route_code
+    metadata.direction = entry.direction
+  }
   const bytes = JSON.stringify(data)
   entry.geometry = { file: 'A12-1-candidate.geojson', sha256: createHash('sha256').update(bytes).digest('hex') }
   catalog.routes = catalog.routes.filter((item: CatalogEntry) => item.id !== entry.id)

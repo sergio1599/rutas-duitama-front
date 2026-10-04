@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { createHash } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { candidate, controlledHttp, catalogFixture, dynamicFixture } from './test/controlledHttp'
@@ -6,6 +7,37 @@ import { candidate, controlledHttp, catalogFixture, dynamicFixture } from './tes
 afterEach(() => vi.unstubAllGlobals())
 
 const historicalNotice = 'Recorrido histórico de 2016. Operación actual sin confirmar'
+
+it('renders unknown date and license on a loaded candidate while retaining an invalid pending direction', async () => {
+  const { catalog, bytes } = dynamicFixture()
+  const entry = catalog.routes.find((item: { id: string }) => item.id === 'A12-1')
+  entry.source.timestamp = entry.source.license = null
+  const data = JSON.parse(bytes)
+  for (const metadata of [data.provenance, data.features[0].properties]) {
+    metadata.source_timestamp = metadata.license = null
+  }
+  const nullableBytes = JSON.stringify(data)
+  entry.geometry.sha256 = createHash('sha256').update(nullableBytes).digest('hex')
+  catalog.routes[0].source.timestamp = catalog.routes[0].source.license = null
+  catalog.routes[0].reasons = ['source_timestamp_invalid', 'source_license_invalid']
+  const requests = controlledHttp({ catalog })
+  render(<App />)
+  await waitFor(() => expect(requests).toHaveLength(1))
+  fireEvent.change(screen.getByRole('combobox', { name: 'Ruta histórica' }), { target: { value: 'A12' } })
+  await act(async () => requests[1].respond(nullableBytes))
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/A12-1.*disponible/))
+  const detail = screen.getByRole('region', { name: 'Detalle del recorrido' })
+  expect(detail).toHaveTextContent(/Extracción del origen.*Sin documentar/)
+  expect(detail).toHaveTextContent(/Licencia de los datos.*Sin documentar/)
+  expect(detail).not.toHaveTextContent('1970')
+  expect(document.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(1)
+  fireEvent.change(screen.getByRole('combobox', { name: 'Ruta histórica' }), { target: { value: 'A1' } })
+  expect(screen.getByRole('status')).toHaveTextContent(/A1-1.*Pendiente/)
+  expect(detail).toHaveTextContent('La fecha declarada del origen no es válida')
+  expect(detail).toHaveTextContent('La licencia declarada del origen está vacía o no es válida')
+  expect(requests).toHaveLength(2)
+  expect(document.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(0)
+})
 
 describe('historical catalog', () => {
   it('keeps the historical context and labeled selection available during loading and error', async () => {

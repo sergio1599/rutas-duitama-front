@@ -2,7 +2,7 @@ import type { CatalogEntry, HistoricalCatalog } from './types'
 
 export class RouteDataError extends Error { override name = 'RouteDataError' }
 export type CatalogManifest = { schema_version: 1; backend: { repository: string; commit: string }; catalog_sha256: string }
-export const BACKEND = { repository: 'https://github.com/sergio1599/rutas-duitama-back', commit: 'b0f54f0aad56201d2175f319ec025d6de9f6a419' }
+export const BACKEND = { repository: 'https://github.com/sergio1599/rutas-duitama-back', commit: '8d70082d0cfc083880a9472f35d4f37b9e6bc387' }
 const SOURCE = { repository: 'https://github.com/jhergon/jhergon.github.io', commit: '3c09710127d387425898de578a0a91134b2f221e' }
 const sha256 = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
 
@@ -44,7 +44,7 @@ export function parseCatalog(input: unknown): HistoricalCatalog {
     if (entry.status === 'candidate') {
       const geometry = record(entry.geometry, `${entry.id}: geometría`)
       if (geometry.file !== `${entry.id}-candidate.geojson` || !sha256(geometry.sha256) ||
-          !sha256(origin.sha256) || !isoTimestamp(origin.timestamp) || typeof origin.license !== 'string' || entry.reasons.length !== 0) {
+          !sha256(origin.sha256) || entry.reasons.length !== 0) {
         throw new RouteDataError(`${entry.id}: candidato incompatible`)
       }
     } else if (entry.geometry !== null || entry.reasons.length === 0) throw new RouteDataError(`${entry.id}: pendiente con geometría o sin motivo`)
