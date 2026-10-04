@@ -93,6 +93,6 @@ Contratos compartidos: tarea 1 entrega HistoricalRoute en latitud/longitud; tare
 
 ## Entrega para revisión
 
-Diseño aprobado y método de ejecución por agentes ya elegido. Este plan queda pendiente de revisión del usuario antes de comenzar la implementación. No se instala producto ni se implementa código durante esta preparación.
+Diseño aprobado y método de ejecución por agentes ya elegido. El usuario aprobó este plan y la ejecución mediante agentes; se puede comenzar la implementación. No se instala producto ni se implementa código durante esta preparación.
 
 Referencias consultadas: [requisitos de Vite](https://vite.dev/guide/), [Vitest](https://main.vitest.dev/guide/), [React Leaflet](https://react-leaflet.js.org/docs/start-installation/) y [Playwright en CI](https://playwright.dev/docs/ci). El plan fija Node 24 para evitar depender de la versión impar local; no implica instalar Node globalmente sin necesidad.
