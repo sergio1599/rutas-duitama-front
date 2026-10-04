@@ -102,6 +102,23 @@ describe('parseCandidate', () => {
     expect(() => parseCandidate(attribution, 'A3-1')).toThrow(RouteDataError)
   })
 
+  it.each(['order_sha256', 'license', 'attribution_url'])('rejects contradictory nested evidence %s', (field) => {
+    const input = candidate()
+    const evidence = input.features[0].properties.evidence
+    if (field === 'order_sha256') evidence.order_sha256 = 'b'.repeat(64)
+    if (field === 'license') evidence.metadata.license = 'Other license'
+    if (field === 'attribution_url') evidence.metadata.attribution_url = 'https://example.com/copyright'
+    expect(() => parseCandidate(input, 'A3-1')).toThrow(RouteDataError)
+  })
+
+  it('accepts equal audit evidence when JSON object keys have a different order', () => {
+    const input = candidate()
+    const evidence = input.features[0].properties.evidence
+    Reflect.set(evidence, 'metadata', Object.fromEntries(Object.entries(evidence.metadata).reverse()))
+    Reflect.set(input.features[0].properties, 'evidence', Object.fromEntries(Object.entries(evidence).reverse()))
+    expect(parseCandidate(input, 'A3-1').positions).toEqual([[5.83, -73.04], [5.84, -73.03]])
+  })
+
   it.each([['A3-1', 108, 'Cerro Pino', 'San Luis', SHA1], ['A3-2', 102, 'San Luis', 'Cerro Pino', SHA2]] as const)('reads the bundled candidate %s without backend access', (id, count, from, to, hash) => {
     const input: unknown = JSON.parse(readFileSync(`public/data/a3/${id}-candidate.geojson`, 'utf8'))
     const route = parseCandidate(input, id)

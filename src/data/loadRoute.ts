@@ -18,6 +18,20 @@ function isoTimestamp(value: unknown): value is string {
   return Number.isFinite(milliseconds) && new Date(milliseconds).toISOString() === value.replace(/(?<!\.\d{3})Z$/, '.000Z')
 }
 
+function sameEvidence(left: unknown, right: unknown): boolean {
+  if (Object.is(left, right)) return true
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return Array.isArray(left) && Array.isArray(right) && left.length === right.length &&
+      left.every((value: unknown, index) => sameEvidence(value, right[index]))
+  }
+  if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return false
+  const leftFields = left as Record<string, unknown>
+  const rightFields = right as Record<string, unknown>
+  const keys = Object.keys(leftFields)
+  return keys.length === Object.keys(rightFields).length &&
+    keys.every((key) => Object.hasOwn(rightFields, key) && sameEvidence(leftFields[key], rightFields[key]))
+}
+
 function metadata(value: unknown, id: RouteId) {
   const data = record(value, `${id}: procedencia`)
   if (data.status !== 'candidate' || data.historical_candidate !== true || data.operational_validity !== 'unverified') {
@@ -45,10 +59,13 @@ function metadata(value: unknown, id: RouteId) {
     throw new RouteDataError(`${id}: evidencia con vigencia incompatible`)
   }
   return {
-    sourceTimestamp: data.source_timestamp,
-    sourceSha256: ROUTES[id].sourceSha256,
-    license: data.license,
-    sourceRef: evidence.source_ref as string,
+    source: {
+      sourceTimestamp: data.source_timestamp,
+      sourceSha256: ROUTES[id].sourceSha256,
+      license: data.license,
+      sourceRef: evidence.source_ref as string,
+    },
+    evidence,
   }
 }
 
@@ -61,7 +78,8 @@ export function parseCandidate(input: unknown, id: RouteId): HistoricalRoute {
   if (feature.type !== 'Feature') throw new RouteDataError(`${id}: entidad GeoJSON inválida`)
   const provenance = metadata(collection.provenance, id)
   const properties = metadata(feature.properties, id)
-  if (Object.entries(provenance).some(([field, value]) => properties[field as keyof typeof properties] !== value)) {
+  if (Object.entries(provenance.source).some(([field, value]) => properties.source[field as keyof typeof properties.source] !== value) ||
+      !sameEvidence(provenance.evidence, properties.evidence)) {
     throw new RouteDataError(`${id}: procedencia y propiedades incompatibles`)
   }
   const geometry = record(feature.geometry, `${id}: geometría`)
@@ -77,7 +95,7 @@ export function parseCandidate(input: unknown, id: RouteId): HistoricalRoute {
     return [coordinate[1], coordinate[0]]
   })
   const { from, to, operator } = ROUTES[id]
-  return { id, from, to, operator, positions, ...provenance, operationalValidity: 'unverified' }
+  return { id, from, to, operator, positions, ...provenance.source, operationalValidity: 'unverified' }
 }
 
 export async function loadRoute(id: RouteId, options: {
