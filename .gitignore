@@ -6,6 +6,7 @@ dist/
 dist-ssr/
 .vite/
 *.tsbuildinfo
+.eslintcache
 
 # Pruebas
 coverage/
