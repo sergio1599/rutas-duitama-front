@@ -30,13 +30,15 @@ it('renders unknown date and license on a loaded candidate while retaining an in
   expect(detail).toHaveTextContent(/Extracción del origen.*Sin documentar/)
   expect(detail).toHaveTextContent(/Licencia de los datos.*Sin documentar/)
   expect(detail).not.toHaveTextContent('1970')
-  expect(document.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(1)
+  // The ready metadata commit can precede Leaflet's external layer effect.
+  // Wait for the actual drawn candidate before proving the pending selection clears it.
+  await waitFor(() => expect(document.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(1))
   fireEvent.change(screen.getByRole('combobox', { name: 'Ruta histórica' }), { target: { value: 'A1' } })
   expect(screen.getByRole('status')).toHaveTextContent(/A1-1.*Pendiente/)
   expect(detail).toHaveTextContent('La fecha declarada del origen no es válida')
   expect(detail).toHaveTextContent('La licencia declarada del origen está vacía o no es válida')
   expect(requests).toHaveLength(2)
-  expect(document.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(0)
+  await waitFor(() => expect(document.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(0))
 })
 
 describe('historical catalog', () => {
