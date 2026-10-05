@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi, afterEach } from 'vitest'
 import { JourneyForm } from './JourneyForm'
 import { usePlanner } from './usePlanner'
@@ -13,4 +13,15 @@ it('requires explicit confirmation before planning', async () => {
  fireEvent.click(await screen.findByRole('button',{name:'Confirmar Ejemplo de lugar'}))
  expect(screen.getByText('Lugar confirmado')).toBeInTheDocument()
  expect(screen.getByRole('button',{name:'Buscar viaje directo'})).toBeDisabled()
+})
+it('ignores a stale geolocation callback after editing the origin', () => {
+ let success: PositionCallback | undefined
+ vi.stubGlobal('navigator', {geolocation: {getCurrentPosition: (callback: PositionCallback) => {success = callback}}})
+ render(<Form />)
+ fireEvent.click(screen.getByRole('button', {name: 'Usar mi ubicación como origen'}))
+ fireEvent.change(screen.getByLabelText('Origen'), {target: {value: 'Nuevo origen'}})
+ act(() => success?.({coords: {latitude: 5.826, longitude: -73.034}} as GeolocationPosition))
+ expect(screen.getByLabelText('Origen')).toHaveValue('Nuevo origen')
+ expect(screen.queryByText('Lugar confirmado')).not.toBeInTheDocument()
+ expect(screen.getByRole('button', {name: 'Buscar viaje directo'})).toBeDisabled()
 })

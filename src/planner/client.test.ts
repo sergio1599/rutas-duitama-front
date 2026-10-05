@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
 import examples from '../../docs/contracts/direct-planner-v1/examples.json'
-import { parsePlanResult, searchPlaces } from './client'
+import { parsePlanResult, parsePlacesResult, searchPlaces } from './client'
 afterEach(() => vi.unstubAllGlobals())
 describe('planner boundary', () => {
   it('accepts the canonical backend response', () => expect(parsePlanResult(examples.direct_responses[0], examples.direct_request).alternatives).toHaveLength(1))
@@ -20,6 +20,24 @@ describe('planner boundary', () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({message:'secret address key'}), {status:503}))
     await expect(searchPlaces('Parque', new AbortController().signal)).rejects.toThrow('Proveedor no disponible')
   })
+})
+it.each(['root', 'catalog', 'alternative', 'suggested', 'position', 'point', 'endpoint', 'leg', 'geometry', 'bus provenance', 'walk provenance'])('rejects unexpected properties on %s', level => {
+ const body = structuredClone(examples.direct_responses[0])
+ const a = body.alternatives[0]
+ const objects: Record<string, object> = { root: body, catalog: body.catalog, alternative: a, suggested: a.boarding, position: a.boarding.position, point: a.boarding.position.point, endpoint: a.boarding.walking_endpoint, leg: a.legs[0], geometry: a.legs[0].geometry, 'bus provenance': a.legs[1].provenance, 'walk provenance': a.legs[0].provenance }
+ Object.assign(objects[level], { unexpected: true })
+ expect(() => parsePlanResult(body, examples.direct_request)).toThrow('Respuesta incompatible')
+})
+it.each(['root', 'place', 'point'])('rejects unexpected places properties on %s', level => {
+ const body = structuredClone(examples.places_response)
+ const objects: Record<string, object> = {root: body, place: body.places[0], point: body.places[0].point}
+ Object.assign(objects[level], {unexpected: true})
+ expect(() => parsePlacesResult(body)).toThrow('Respuesta incompatible')
+})
+it('rejects query endpoint snapping beyond 15 m', () => {
+ const body = structuredClone(examples.direct_responses[0])
+ body.alternatives[0].legs[0].geometry.coordinates[0][1] += 0.0002
+ expect(() => parsePlanResult(body, examples.direct_request)).toThrow()
 })
 it('accepts provider snapping up to 15 m at the original query endpoints', () => {
  const body=structuredClone(examples.direct_responses[0]);body.alternatives[0].legs[0].geometry.coordinates[0][1]+=0.00005
