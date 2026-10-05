@@ -2,7 +2,7 @@ import type { Planner } from './usePlanner'
 import styles from './Planner.module.css'
 
 const outcomes = {
-  no_direct: 'No se encontró un viaje directo dentro del límite elegido.',
+  no_direct: 'No se encontró un viaje directo para estos puntos. Prueba ajustarlos sobre una calle en el mapa o cambiar el límite de caminata.',
   outside_coverage: 'Los puntos están fuera de la cobertura del catálogo.',
   points_too_close: 'Los puntos están demasiado cerca para buscar un viaje en buseta.',
   ready: '',
