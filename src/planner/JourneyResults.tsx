@@ -22,18 +22,21 @@ export function JourneyResults({ planner }: { planner: Planner }) {
       {state.result.provider_incomplete && <p>El proveedor no pudo comprobar todas las caminatas.</p>}
       <ul>
         {state.result.alternatives.map(alternative => <li key={alternative.id}>
-          <button type="button" aria-pressed={state.selectedId === alternative.id} onClick={() => planner.select(alternative.id)}>
-            Ruta {alternative.route_code} · sentido {alternative.direction}
+          <button type="button" aria-label={`Ruta ${alternative.route_code} · sentido ${alternative.direction}`} aria-pressed={state.selectedId === alternative.id} onClick={() => planner.select(alternative.id)}>
+            Ruta {alternative.route_code} · {alternative.operator ?? 'Sin documentar'} · sentido {alternative.direction}
           </button>
-          <p>Operador: {alternative.operator ?? 'Sin documentar'}</p>
+          <p aria-label={`Caminata de entrada: ${Math.round(alternative.legs[0].distance_m)} m; buseta: ${Math.round(alternative.legs[1].distance_m)} m; caminata de salida: ${Math.round(alternative.legs[2].distance_m)} m`}>
+            Camina {Math.round(alternative.legs[0].distance_m)} m → Buseta {alternative.legs[1].distance_m >= 1000 ? `${(alternative.legs[1].distance_m / 1000).toFixed(1).replace('.',',')} km` : `${Math.round(alternative.legs[1].distance_m)} m`} → Camina {Math.round(alternative.legs[2].distance_m)} m
+          </p>
+          <details><summary>Detalles de abordaje y descenso</summary>
           <p>Abordaje sugerido: latitud {alternative.boarding.position.point.lat.toFixed(6)}, longitud {alternative.boarding.position.point.lon.toFixed(6)}.</p>
           <p>Descenso sugerido: latitud {alternative.alighting.position.point.lat.toFixed(6)}, longitud {alternative.alighting.position.point.lon.toFixed(6)}.</p>
-          <p>Caminata de entrada: {Math.round(alternative.legs[0].distance_m)} m · Buseta: {Math.round(alternative.legs[1].distance_m)} m · Caminata de salida: {Math.round(alternative.legs[2].distance_m)} m</p>
           <p>Abordaje y descenso sugeridos; acceso y parada sin confirmar. Separación respecto al trazado: {alternative.boarding.gap_m.toFixed(1)} m / {alternative.alighting.gap_m.toFixed(1)} m.</p>
           <p>Esta separación no representa una caminata comprobada. Los caminos pueden empezar o terminar hasta 15 m del lugar elegido; el acceso entre los puntos sigue sin confirmar.</p>
+          </details>
         </li>)}
       </ul>
     </>}
-    <p>Recorrido histórico de 2016. Operación actual sin confirmar. Estos resultados no garantizan puntos seguros o permitidos.</p>
+
   </section>
 }

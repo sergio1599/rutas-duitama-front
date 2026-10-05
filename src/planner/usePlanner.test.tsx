@@ -3,6 +3,65 @@ import { afterEach, expect, it, vi } from 'vitest'
 import examples from '../../docs/contracts/direct-planner-v1/examples.json'
 import { usePlanner } from './usePlanner'
 afterEach(() => vi.unstubAllGlobals())
+it('labels a map point approximately while preserving its chosen coordinates and journey state', async () => {
+ vi.stubGlobal('fetch',async()=>new Response(JSON.stringify({schema_version:1,label:'Calle ejemplo',approximate:true})))
+ const {result}=renderHook(()=>usePlanner())
+ act(()=>result.current.choose('origin',{id:'map-origin',label:'Punto seleccionado',point:examples.direct_request.origin}))
+ await waitFor(()=>expect(result.current.state.origin.text).toBe('Cerca de Calle ejemplo (aprox.)'))
+ expect(result.current.state.origin.chosen?.point).toEqual(examples.direct_request.origin)
+})
+it('reverse failure keeps map selection usable and late reverse never overwrites edited text', async () => {
+ let respond!:(r:Response)=>void
+ vi.stubGlobal('fetch',()=>new Promise<Response>(resolve=>{respond=resolve}))
+ const {result}=renderHook(()=>usePlanner())
+ act(()=>result.current.choose('origin',{id:'map-origin',label:'Punto seleccionado',point:examples.direct_request.origin}))
+ act(()=>result.current.edit('origin','Otra calle'))
+ await act(async()=>respond(new Response(JSON.stringify({schema_version:1,label:'Viejo',approximate:true}))))
+ expect(result.current.state.origin.text).toBe('Otra calle')
+ expect(result.current.state.origin.chosen).toBeNull()
+})
+it('reverse outage leaves original map coordinates confirmed and planning enabled', async () => {
+ vi.stubGlobal('fetch',async()=>new Response('{}',{status:503}))
+ const {result}=renderHook(()=>usePlanner())
+ await act(async()=>result.current.choose('origin',{id:'map-origin',label:'Punto seleccionado',point:examples.direct_request.origin}))
+ expect(result.current.state.origin.chosen).toEqual({id:'map-origin',label:'Punto seleccionado',point:examples.direct_request.origin})
+ expect(result.current.state.status).toBe('idle')
+})
+it('swap aborts both reverse labels and preserves swapped original points', async () => {
+ const pending:{signal:AbortSignal;respond:(r:Response)=>void}[]=[]
+ vi.stubGlobal('fetch',(_:string,options:RequestInit)=>new Promise<Response>(respond=>pending.push({signal:options.signal as AbortSignal,respond})))
+ const {result}=renderHook(()=>usePlanner())
+ act(()=>{result.current.choose('origin',{id:'map-origin',label:'Punto seleccionado',point:examples.direct_request.origin});result.current.choose('destination',{id:'map-destination',label:'Punto seleccionado',point:examples.direct_request.destination})})
+ act(()=>result.current.swap())
+ expect(pending.every(p=>p.signal.aborted)).toBe(true)
+ await act(async()=>pending.forEach(p=>p.respond(new Response(JSON.stringify({schema_version:1,label:'Viejo',approximate:true})))))
+ expect(result.current.state.origin.chosen?.point).toEqual(examples.direct_request.destination)
+ expect(result.current.state.destination.chosen?.point).toEqual(examples.direct_request.origin)
+ expect(result.current.state.origin.text).toBe('Punto seleccionado')
+})
+it('a late optional label preserves the completed journey and selected alternative', async () => {
+ let respond!:(r:Response)=>void
+ vi.stubGlobal('fetch',(url:string)=>url.endsWith('/places/reverse') ? new Promise<Response>(resolve=>{respond=resolve}) : Promise.resolve(new Response(JSON.stringify(examples.direct_responses[0]))))
+ const {result}=renderHook(()=>usePlanner())
+ act(()=>{result.current.choose('origin',{id:'map-origin',label:'Punto seleccionado',point:examples.direct_request.origin});result.current.choose('destination',{id:'d',label:'Destino',point:examples.direct_request.destination})})
+ await act(async()=>result.current.plan())
+ const journey=result.current.state
+ await act(async()=>respond(new Response(JSON.stringify({schema_version:1,label:'Calle ejemplo',approximate:true}))))
+ expect(result.current.state.status).toBe('ready')
+ expect(result.current.state.selectedId).toBe(journey.selectedId)
+ expect(result.current.state.status==='ready' && result.current.state.result).toEqual(examples.direct_responses[0])
+ expect(result.current.state.origin.chosen?.point).toEqual(examples.direct_request.origin)
+})
+it('unmount aborts a pending suggestion and optional reverse lookup', () => {
+ const signals:AbortSignal[]=[]
+ vi.stubGlobal('fetch',(_:string,options:RequestInit)=>{signals.push(options.signal as AbortSignal);return new Promise(()=>{})})
+ const {result,unmount}=renderHook(()=>usePlanner())
+ act(()=>result.current.edit('destination','Centro'))
+ act(()=>{void result.current.search('destination');result.current.choose('origin',{id:'map-origin',label:'Punto seleccionado',point:examples.direct_request.origin})})
+ unmount()
+ expect(signals).toHaveLength(2)
+ expect(signals.every(signal=>signal.aborted)).toBe(true)
+})
 it('A to B to A never restores a stale text response', async () => {
  let respond!: (r: Response) => void; let signal: AbortSignal | undefined
  vi.stubGlobal('fetch', (_: string, options: RequestInit) => { signal = options.signal as AbortSignal; return new Promise<Response>(resolve => {respond = resolve}) })

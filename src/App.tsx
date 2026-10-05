@@ -91,7 +91,7 @@ export default function App(): ReactElement {
           <div className={styles.viewport}>
             <RouteViewport route={route} plannerOverlay={mode === 'plan' ? { origin: planner.state.origin.chosen?.point ?? null, destination: planner.state.destination.chosen?.point ?? null, alternative, picking } : undefined} onPick={point => {
               if (!picking) return
-              planner.choose(picking, { id: `map-${picking}`, label: `Punto en mapa (${point.lat.toFixed(5)}, ${point.lon.toFixed(5)})`, point })
+              planner.choose(picking, { id: `map-${picking}`, label: 'Punto seleccionado', point })
               setPicking(null)
             }} />
           </div>

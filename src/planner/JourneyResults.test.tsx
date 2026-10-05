@@ -14,7 +14,10 @@ it('communicates operator, uncertainty and three distances without promising acc
   const select = vi.fn()
   const planner = { state: { ...initialPlannerState(), status: 'ready', result, selectedId: result.alternatives[0].id }, select } as unknown as Planner
   render(<JourneyResults planner={planner} />)
-  expect(screen.getByRole('region')).toHaveTextContent('Operador: Sin documentar')
+  const details = screen.getByText('Detalles de abordaje y descenso').closest('details')
+  expect(details).not.toHaveAttribute('open')
+  expect(details).toHaveTextContent('Abordaje sugerido')
+  expect(screen.getByRole('button', { name: 'Ruta A1 · sentido 1' })).toHaveTextContent('Sin documentar')
   expect(screen.getByRole('region')).toHaveTextContent('no representa una caminata comprobada')
   expect(screen.getByRole('region')).toHaveTextContent('9.0 m')
   const alternative = result.alternatives[0]

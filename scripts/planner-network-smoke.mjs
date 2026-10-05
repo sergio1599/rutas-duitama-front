@@ -27,16 +27,16 @@ try {
   await page.getByRole('button', {name: 'Planear viaje', exact: true}).click()
   if (injected) {
     for (const endpoint of ['Origen', 'Destino']) {
-      await page.getByRole('textbox', {name: endpoint, exact: true}).fill(`${endpoint} público`)
-      await page.getByRole('button', {name: `Buscar ${endpoint.toLowerCase()}`, exact: true}).click()
-      await page.getByRole('button', {name: `Confirmar ${endpoint} público`, exact: true}).click()
+      await page.getByRole('combobox', {name: endpoint, exact: true}).fill(`${endpoint} público`)
+      await page.getByRole('option', {name: `${endpoint} público`, exact: true}).click()
+      await page.getByRole('button', {name: `Confirmar ${endpoint.toLowerCase()}`, exact: true}).click()
     }
   } else {
     // Search uses the real client/hook; labels and coordinates are never logged.
-    await page.getByRole('textbox', {name: 'Origen', exact: true}).fill('Parque principal Duitama')
-    await page.getByRole('button', {name: 'Buscar origen', exact: true}).click()
-    await page.locator('form').first().getByRole('button', {name: /^Confirmar /}).first().waitFor()
-    summary.placesVisible = await page.locator('form').first().getByRole('button', {name: /^Confirmar /}).count()
+    await page.getByRole('combobox', {name: 'Origen', exact: true}).fill('Parque principal Duitama')
+
+    await page.getByRole('listbox', {name: 'Sugerencias de origen'}).getByRole('option').first().waitFor()
+    summary.placesVisible = await page.getByRole('listbox', {name: 'Sugerencias de origen'}).getByRole('option').count()
     // Public historical reference, selected through the actual geolocation UI
     // and swap UI. Simulated geolocation supplies public references only; provider responses are untouched.
     const catalog = JSON.parse(readFileSync('public/data/catalog/A3-1-candidate.geojson', 'utf8'))
@@ -71,6 +71,3 @@ try {
 } finally {
   await browser.close()
 }
-
-
-

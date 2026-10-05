@@ -6,3 +6,10 @@
 .place ul,.results ul { padding-left: 1.25rem; }
 .planner button,.results button { cursor: pointer; padding: .5rem .8rem; }
 .results button[aria-pressed=true] { outline: 2px solid #247a68; }
+.place ul { list-style: none; padding: 0; border: 1px solid #d9e2e1; border-radius: .4rem; }
+.place li[role=option] { padding: .75rem; cursor: pointer; }
+.place li[aria-selected=true],.place li[role=option]:hover { background: #e6f3ef; }
+.results > ul { list-style: none; padding: 0; display: grid; gap: .8rem; }
+.results > ul > li { border: 1px solid #d9e2e1; border-radius: .6rem; padding: .8rem; }
+.results p { margin-block: .5rem; }
+.results summary,.place summary { cursor: pointer; min-height: 44px; display: list-item; align-content: center; }

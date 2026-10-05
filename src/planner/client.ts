@@ -131,6 +131,16 @@ export async function searchPlaces(query: string, signal: AbortSignal): Promise<
   if (query.trim().length < 3 || query.trim().length > 120) throw new PlannerError('Escribe entre 3 y 120 caracteres.')
   return parsePlacesResult(await post('places/search', {query: query.trim()}, signal))
 }
+export function parseReverseResult(input: unknown): {schema_version:1;label:string|null;approximate:true} {
+  const r = obj(input,['schema_version','label','approximate'])
+  if (r.schema_version !== 1 || r.approximate !== true) invalid()
+  if (r.label !== null) text(r.label)
+  return input as {schema_version:1;label:string|null;approximate:true}
+}
+export async function reversePlace(p: Point, signal: AbortSignal) {
+  point(p)
+  return parseReverseResult(await post('places/reverse',{point:p},signal))
+}
 export async function planDirect(query: DirectQuery, signal: AbortSignal): Promise<PlanResult> {
   point(query.origin)
   point(query.destination)

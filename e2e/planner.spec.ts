@@ -22,6 +22,7 @@ const test = base.extend<{ isolatedNetwork: void }>({
           const query = route.request().postDataJSON().query
           return route.fulfill({ json: { schema_version: 1, places: [{ id: query, label: query, point: query === 'Origen ejemplo' ? origin : destination }] } })
         }
+        if (url.pathname.endsWith('/places/reverse')) return route.fulfill({ json: {schema_version:1,label:null,approximate:true} })
         if (url.pathname.endsWith('/journeys/direct')) return route.fulfill({ json: journey(route.request().postDataJSON()) })
       }
       unexpected.push(url.href)
@@ -60,9 +61,9 @@ async function start(page: Page) {
 
 async function confirm(page: Page) {
   for (const label of ['Origen', 'Destino']) {
-    await page.getByRole('textbox', { name: label, exact: true }).fill(`${label} ejemplo`)
-    await page.getByRole('button', { name: `Buscar ${label.toLowerCase()}`, exact: true }).click()
-    await page.getByRole('button', { name: `Confirmar ${label} ejemplo` }).click()
+    await page.getByRole('combobox', { name: label, exact: true }).fill(`${label} ejemplo`)
+    await page.getByRole('option', { name: `${label} ejemplo`, exact: true }).click()
+    await page.getByRole('button', { name: `Confirmar ${label.toLowerCase()}` }).click()
   }
 }
 
@@ -76,6 +77,22 @@ async function stableMap(page: Page) {
   expect(await page.locator('.leaflet-container').evaluate(element => element === (window as unknown as { originalMap: Element }).originalMap)).toBe(true)
 }
 
+test('suggestion_keyboard_selection_needs_confirmation', async ({page}, info) => {
+  await start(page)
+  const input=page.getByRole('combobox',{name:'Origen',exact:true})
+  await input.fill('Origen ejemplo')
+  await expect(page.getByRole('option',{name:'Origen ejemplo',exact:true})).toBeVisible()
+  mkdirSync(screenshots,{recursive:true})
+  await page.screenshot({path:`${screenshots}/${info.project.name}-suggestions.png`,fullPage:true})
+  await input.press('ArrowDown')
+  await input.press('Enter')
+  await expect(page.getByRole('button',{name:'Confirmar origen',exact:true})).toBeEnabled()
+  await expect(page.getByRole('button',{name:'Buscar viaje directo',exact:true})).toBeDisabled()
+  await expect(page.locator('.leaflet-marker-icon')).toHaveCount(0)
+  await page.getByRole('button',{name:'Confirmar origen',exact:true}).click()
+  await expect(page.locator('.leaflet-marker-icon')).toHaveCount(1)
+})
+
 test('text_confirmation_to_three_legs', async ({ page }, info) => {
   await start(page)
   await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(0)
@@ -87,10 +104,9 @@ test('text_confirmation_to_three_legs', async ({ page }, info) => {
   await expect(paths(page).nth(2)).toHaveAttribute('stroke-dasharray', '7 7')
   await expect(paths(page).nth(1)).toHaveAttribute('stroke', '#0f766e')
   const results = page.getByRole('region', { name: 'Resultados del viaje' })
-  await expect(results).toContainText('Caminata de entrada: 40 m')
-  await expect(results).toContainText('Buseta: 120 m')
-  await expect(results).toContainText('Caminata de salida: 40 m')
-  await expect(results).toContainText('Operador: Tundama')
+  await expect(results).toContainText('Camina 40 m → Buseta 120 m → Camina 40 m')
+  await expect(results.getByLabel('Caminata de entrada: 40 m; buseta: 120 m; caminata de salida: 40 m')).toBeVisible()
+  await expect(results).toContainText('Tundama')
   await expect(results).not.toContainText(/minutos|más rápida|hora de llegada/i)
   await expect(page.locator('.leaflet-marker-icon')).toHaveCount(4)
   await expect(page.getByRole('button', { name: 'Abordaje sugerido', exact: true })).toHaveCount(1)
@@ -98,7 +114,7 @@ test('text_confirmation_to_three_legs', async ({ page }, info) => {
   await page.locator('.leaflet-container').scrollIntoViewIfNeeded()
   mkdirSync(screenshots, { recursive: true })
   await page.screenshot({ path: `${screenshots}/${info.project.name}-journey.png`, fullPage: true })
-  await page.getByRole('textbox', { name: 'Origen', exact: true }).fill('Origen editado')
+  await page.getByRole('combobox', { name: 'Origen', exact: true }).fill('Origen editado')
   await expect(paths(page)).toHaveCount(0)
   await expect(page.locator('.leaflet-marker-icon')).toHaveCount(1)
   await page.getByRole('button', { name: 'Explorar rutas', exact: true }).click()
@@ -113,11 +129,12 @@ test('map_pick_and_interchange', async ({ page }) => {
     await page.getByRole('button', { name: `Elegir ${endpoint} en el mapa`, exact: true }).click()
     await page.locator('.leaflet-container').click({ position: { x: endpoint === 'origen' ? 110 : 180, y: 120 } })
   }
-  const before = await page.getByRole('textbox', { name: 'Origen', exact: true }).inputValue()
-  const other = await page.getByRole('textbox', { name: 'Destino', exact: true }).inputValue()
-  expect(before).not.toBe(other)
+  const before = await page.getByRole('combobox', { name: 'Origen', exact: true }).inputValue()
+  const other = await page.getByRole('combobox', { name: 'Destino', exact: true }).inputValue()
+  expect(before).toBe('Punto seleccionado')
+  expect(other).toBe('Punto seleccionado')
   await page.getByRole('button', { name: 'Intercambiar origen y destino' }).click()
-  await expect(page.getByRole('textbox', { name: 'Destino', exact: true })).toHaveValue(before)
+  await expect(page.getByRole('combobox', { name: 'Destino', exact: true })).toHaveValue(before)
   await expect(page.locator('.leaflet-marker-icon')).toHaveCount(2)
   await plan(page)
   await stableMap(page)
@@ -149,8 +166,8 @@ test('stale_response_no_layers', async ({ page }) => {
   await page.getByRole('button', { name: 'Buscar viaje directo', exact: true }).click()
   await requested
   await page.getByRole('button', { name: 'Cancelar búsqueda' }).click()
-  await page.getByRole('textbox', { name: 'Origen', exact: true }).fill('Cambio B')
-  await page.getByRole('textbox', { name: 'Origen', exact: true }).fill('Origen ejemplo')
+  await page.getByRole('combobox', { name: 'Origen', exact: true }).fill('Cambio B')
+  await page.getByRole('combobox', { name: 'Origen', exact: true }).fill('Origen ejemplo')
   release()
   await completed
   await expect(page.getByRole('region', { name: 'Resultados del viaje' })).toContainText('Confirma origen y destino')

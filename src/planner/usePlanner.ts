@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef } from 'react'
-import { planDirect, searchPlaces } from './client'
+import { planDirect, reversePlace, searchPlaces } from './client'
 import { initialPlannerState, plannerReducer } from './state'
 import type { Endpoint, Place } from './types'
 export function usePlanner() {
@@ -11,7 +11,14 @@ export function usePlanner() {
  useEffect(()=>()=>{ Object.values(requests.current).forEach(c=>c?.abort()) },[])
  const cancel = () => {abort('journey');dispatch({type:'cancel'})}
  const edit = (endpoint:Endpoint,text:string) => {abort(endpoint);abort('journey');dispatch({type:'edit',endpoint,text})}
- const choose = (endpoint:Endpoint,place:Place) => {abort(endpoint);abort('journey');dispatch({type:'choose',endpoint,place})}
+ const choose = (endpoint:Endpoint,place:Place) => {
+  abort(endpoint);abort('journey');dispatch({type:'choose',endpoint,place})
+  if (place.id !== 'current-location' && !place.id.startsWith('map-')) return
+  const controller = new AbortController(); requests.current[endpoint] = controller
+  void reversePlace(place.point,controller.signal).then(result=>{
+   if (!controller.signal.aborted && result.label) dispatch({type:'label',endpoint,place,label:`Cerca de ${result.label} (aprox.)`})
+  }).catch(()=>{ /* A descriptive label is optional; keep the selected point. */ })
+ }
  const search = async (endpoint:Endpoint) => {
   abort(endpoint); const controller = new AbortController(), id = ++serial.current; requests.current[endpoint] = controller
   dispatch({type:'placesLoading',endpoint,id})
