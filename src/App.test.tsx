@@ -206,12 +206,13 @@ it('loads a catalog-defined non-A3 candidate through the real adapter and render
   await act(async () => requests[1].respond(bytes))
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/A12-1.*disponible/))
   expect(screen.getByRole('region', { name: 'Detalle del recorrido' })).toHaveTextContent('Sin documentar')
-  expect(document.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(1)
+  // React Leaflet attaches its external layer in an effect after the ready DOM commit.
+  await waitFor(() => expect(document.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(1))
   expect(document.querySelector('.leaflet-container')).toBe(original)
   await act(async () => requests[0].respond(candidate('A3-1')))
   expect(screen.getByRole('status')).toHaveTextContent(/A12-1.*disponible/)
   fireEvent.change(screen.getByRole('combobox', { name: 'Ruta histórica' }), { target: { value: 'A1' } })
-  expect(document.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(0)
+  await waitFor(() => expect(document.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(0))
   expect(document.querySelector('.leaflet-container')).toBe(original)
 })
 it('retains the same map while opening planner and returning to explorer', async () => {
