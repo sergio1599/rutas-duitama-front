@@ -5,6 +5,15 @@ import { usePlanner } from './usePlanner'
 import examples from '../../docs/contracts/direct-planner-v1/examples.json'
 afterEach(()=>vi.unstubAllGlobals())
 function Form() { return <JourneyForm planner={usePlanner()} /> }
+it('explains external processing visibly before the initial search controls', () => {
+ render(<Form />)
+ const notice = screen.getByRole('note', {name: 'Procesamiento externo'})
+ expect(notice).toBeVisible()
+ expect(notice).toHaveTextContent('texto de búsqueda')
+ expect(notice).toHaveTextContent('puntos necesarios')
+ expect(notice).toHaveTextContent('servicios externos de búsqueda de lugares y cálculo de caminatas')
+ expect(notice.compareDocumentPosition(screen.getByLabelText('Origen')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
 it('requires explicit confirmation before planning', async () => {
  vi.stubGlobal('fetch', async ()=>new Response(JSON.stringify(examples.places_response)))
  render(<Form />)

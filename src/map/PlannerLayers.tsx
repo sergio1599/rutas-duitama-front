@@ -12,6 +12,8 @@ export type PlannerOverlay = {
 const icons = {
   origin: divIcon({ className: 'planner-pin', html: '<span aria-hidden="true">O</span>', iconSize: [28, 28], iconAnchor: [14, 14] }),
   destination: divIcon({ className: 'planner-pin planner-pin-destination', html: '<span aria-hidden="true">D</span>', iconSize: [28, 28], iconAnchor: [14, 14] }),
+  boarding: divIcon({ className: 'planner-pin planner-pin-boarding', html: '<span aria-hidden="true">A</span>', iconSize: [28, 28], iconAnchor: [14, 28] }),
+  alighting: divIcon({ className: 'planner-pin planner-pin-alighting', html: '<span aria-hidden="true">B</span>', iconSize: [28, 28], iconAnchor: [14, 0] }),
 }
 const labels = ['Caminata de entrada', 'Buseta · recorrido histórico', 'Caminata de salida']
 
@@ -25,6 +27,13 @@ export function PlannerLayers({ overlay, onPick }: { overlay: PlannerOverlay; on
       const label = endpoint === 'origin' ? 'Origen elegido' : 'Destino elegido'
       return point && <Marker key={endpoint} position={[point.lat, point.lon]} icon={icons[endpoint]} title={label} alt={label}>
         <Tooltip>{label}</Tooltip>
+      </Marker>
+    })}
+    {overlay.alternative && (['boarding', 'alighting'] as const).map(kind => {
+      const point = overlay.alternative![kind].position.point
+      const label = kind === 'boarding' ? 'Abordaje sugerido' : 'Descenso sugerido'
+      return <Marker key={`${overlay.alternative!.id}-${kind}`} position={[point.lat, point.lon]} icon={icons[kind]} title={label} alt={label} zIndexOffset={1000}>
+        <Tooltip>{label} · {point.lat.toFixed(6)}, {point.lon.toFixed(6)}</Tooltip>
       </Marker>
     })}
     {overlay.alternative?.legs.map((leg, index) => <Polyline

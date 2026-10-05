@@ -17,6 +17,7 @@ export function JourneyForm({planner}:{planner:Planner}) {
  return <section className={styles.planner} aria-labelledby="planner-title" onChange={()=>{locationGeneration.current++}}>
   <h2 id="planner-title">Planear viaje directo</h2>
   <p>Elige y confirma ambos lugares. Se busca una sola buseta, sin transbordos.</p>
+  <p role="note" aria-label="Procesamiento externo">Al enviar una búsqueda, el texto de búsqueda y los puntos necesarios se envían a servicios externos de búsqueda de lugares y cálculo de caminatas.</p>
   <PlaceInput planner={planner} endpoint="origin" />
   <button type="button" onClick={()=>{locationGeneration.current++;planner.swap()}}>Intercambiar origen y destino</button>
   <PlaceInput planner={planner} endpoint="destination" />
