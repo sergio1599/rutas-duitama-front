@@ -11,6 +11,7 @@ export default defineConfig({
   webServer: {
     // Test build overrides inherited env/.env.local without changing user configuration.
     env: {
+      VITE_API_BASE_URL: 'https://api.planner.test/',
       VITE_TILE_URL: 'https://tiles.a3.test/{z}/{x}/{y}.png',
       VITE_TILE_ATTRIBUTION: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     },
