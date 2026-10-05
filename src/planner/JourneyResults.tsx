@@ -22,7 +22,7 @@ export function JourneyResults({ planner }: { planner: Planner }) {
       {state.result.provider_incomplete && <p>El proveedor no pudo comprobar todas las caminatas.</p>}
       <ul>
         {state.result.alternatives.map(alternative => <li key={alternative.id}>
-          <button type="button" aria-label={`Ruta ${alternative.route_code} · sentido ${alternative.direction}`} aria-pressed={state.selectedId === alternative.id} onClick={() => planner.select(alternative.id)}>
+          <button type="button" aria-pressed={state.selectedId === alternative.id} onClick={() => planner.select(alternative.id)}>
             Ruta {alternative.route_code} · {alternative.operator ?? 'Sin documentar'} · sentido {alternative.direction}
           </button>
           <p aria-label={`Caminata de entrada: ${Math.round(alternative.legs[0].distance_m)} m; buseta: ${Math.round(alternative.legs[1].distance_m)} m; caminata de salida: ${Math.round(alternative.legs[2].distance_m)} m`}>

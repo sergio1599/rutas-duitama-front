@@ -227,7 +227,7 @@ test('keyboard_journey_and_catalog', async ({ page }) => {
   await page.getByRole('button', { name: 'Confirmar centro del mapa como origen' }).focus()
   await page.getByRole('button', { name: 'Confirmar centro del mapa como origen' }).press('Enter')
   await plan(page)
-  const alternative = page.getByRole('button', { name: 'Ruta A1 · sentido 1' })
+  const alternative = page.getByRole('button', { name: 'Ruta A1 · Tundama · sentido 1' })
   await alternative.focus()
   await alternative.press('Enter')
   await expect(alternative).toHaveAttribute('aria-pressed', 'true')

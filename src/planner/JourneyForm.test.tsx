@@ -71,8 +71,10 @@ it('restarts debounce on swap even when both endpoint texts are identical', asyn
  expect(screen.getAllByRole('option',{name:'Ejemplo de lugar'})).toHaveLength(2)
 })
 it('does not select a stale keyboard index after swapping to a shorter suggestion list', async () => {
+ const queries:string[]=[]
  vi.stubGlobal('fetch',async(_:string,options:RequestInit)=>{
   const query=JSON.parse(options.body as string).query
+  queries.push(query)
   return new Response(JSON.stringify({schema_version:1,places:Array.from({length:query==='Muchos' ? 5 : 1},(_,i)=>({id:String(i),label:`${query} ${i}`,point:examples.direct_request.origin}))}))
  })
  render(<Form />)
@@ -86,4 +88,37 @@ it('does not select a stale keyboard index after swapping to a shorter suggestio
  await screen.findByRole('option',{name:'Uno 0'})
  fireEvent.keyDown(origin,{key:'Enter'})
  expect(screen.getByRole('button',{name:'Confirmar origen'})).toBeDisabled()
+ const count=queries.length
+ await act(async()=>new Promise(resolve=>setTimeout(resolve,450)))
+ expect(queries).toHaveLength(count)
+})
+it('reopens escaped suggestions with ArrowDown or focus without another search', async () => {
+ vi.useFakeTimers()
+ const fetch=vi.fn(async()=>new Response(JSON.stringify(examples.places_response)))
+ vi.stubGlobal('fetch',fetch)
+ render(<Form />)
+ const input=screen.getByRole('combobox',{name:'Origen'})
+ fireEvent.change(input,{target:{value:'Parque'}})
+ await act(async()=>vi.advanceTimersByTime(400))
+ fireEvent.keyDown(input,{key:'Escape'})
+ expect(input).toHaveAttribute('aria-expanded','false')
+ fireEvent.keyDown(input,{key:'ArrowDown'})
+ expect(screen.getByRole('option',{name:'Ejemplo de lugar'})).toBeVisible()
+ expect(input).toHaveAttribute('aria-activedescendant','planner-origin-option-0')
+ fireEvent.keyDown(input,{key:'Escape'})
+ fireEvent.blur(input);fireEvent.focus(input)
+ expect(screen.getByRole('option',{name:'Ejemplo de lugar'})).toBeVisible()
+ await act(async()=>vi.advanceTimersByTime(500))
+ expect(fetch).toHaveBeenCalledTimes(1)
+})
+it('dismissal does not hide new suggestions after a swap revision', async () => {
+ vi.useFakeTimers()
+ vi.stubGlobal('fetch',async()=>new Response(JSON.stringify(examples.places_response)))
+ render(<Form />)
+ for(const label of ['Origen','Destino'])fireEvent.change(screen.getByLabelText(label),{target:{value:'Parque'}})
+ await act(async()=>vi.advanceTimersByTime(400))
+ fireEvent.keyDown(screen.getByLabelText('Origen'),{key:'Escape'})
+ fireEvent.click(screen.getByRole('button',{name:'Intercambiar origen y destino'}))
+ await act(async()=>vi.advanceTimersByTime(400))
+ expect(screen.getAllByRole('option',{name:'Ejemplo de lugar'})).toHaveLength(2)
 })

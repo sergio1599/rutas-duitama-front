@@ -17,7 +17,7 @@ it('communicates operator, uncertainty and three distances without promising acc
   const details = screen.getByText('Detalles de abordaje y descenso').closest('details')
   expect(details).not.toHaveAttribute('open')
   expect(details).toHaveTextContent('Abordaje sugerido')
-  expect(screen.getByRole('button', { name: 'Ruta A1 · sentido 1' })).toHaveTextContent('Sin documentar')
+  expect(screen.getByRole('button', { name: 'Ruta A1 · Sin documentar · sentido 1' })).toBeVisible()
   expect(screen.getByRole('region')).toHaveTextContent('no representa una caminata comprobada')
   expect(screen.getByRole('region')).toHaveTextContent('9.0 m')
   const alternative = result.alternatives[0]
@@ -26,6 +26,6 @@ it('communicates operator, uncertainty and three distances without promising acc
   expect(screen.getByRole('region')).toHaveTextContent('La búsqueda fue limitada')
   expect(screen.getByRole('region')).toHaveTextContent('no pudo comprobar todas las caminatas')
   expect(screen.getByRole('region')).not.toHaveTextContent(/minutos|más rápida|hora de llegada/i)
-  fireEvent.click(screen.getByRole('button', { name: 'Ruta A1 · sentido 1' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Ruta A1 · Sin documentar · sentido 1' }))
   expect(select).toHaveBeenCalledWith('A1-1:0:120')
 })
