@@ -22,7 +22,7 @@ it('requires explicit confirmation before planning', async () => {
  expect(screen.queryByText('Lugar confirmado')).not.toBeInTheDocument()
  fireEvent.click(screen.getByRole('button',{name:'Confirmar origen'}))
  expect(screen.getByText('Lugar confirmado')).toBeInTheDocument()
- expect(screen.getByRole('button',{name:'Buscar viaje directo'})).toBeDisabled()
+ expect(screen.getByRole('button',{name:'Buscar viajes'})).toBeDisabled()
 })
 it('debounces suggestions at three characters and supports keyboard selection before confirmation', async () => {
  vi.useFakeTimers()
@@ -42,7 +42,7 @@ it('debounces suggestions at three characters and supports keyboard selection be
  expect(input).toHaveAttribute('aria-activedescendant','planner-destination-option-0')
  fireEvent.keyDown(input,{key:'Enter'})
  expect(screen.getByRole('button',{name:'Confirmar destino'})).toBeEnabled()
- expect(screen.getByRole('button',{name:'Buscar viaje directo'})).toBeDisabled()
+ expect(screen.getByRole('button',{name:'Buscar viajes'})).toBeDisabled()
  fireEvent.click(screen.getByRole('button',{name:'Confirmar destino'}))
  expect(screen.getByText('Lugar confirmado')).toBeVisible()
 })
@@ -55,7 +55,7 @@ it('ignores a stale geolocation callback after editing the origin', () => {
  act(() => success?.({coords: {latitude: 5.826, longitude: -73.034}} as GeolocationPosition))
  expect(screen.getByLabelText('Origen')).toHaveValue('Nuevo origen')
  expect(screen.queryByText('Lugar confirmado')).not.toBeInTheDocument()
- expect(screen.getByRole('button', {name: 'Buscar viaje directo'})).toBeDisabled()
+ expect(screen.getByRole('button', {name: 'Buscar viajes'})).toBeDisabled()
 })
 it('restarts debounce on swap even when both endpoint texts are identical', async () => {
  vi.useFakeTimers()

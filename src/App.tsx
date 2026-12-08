@@ -9,13 +9,15 @@ import styles from './App.module.css'
 import { usePlanner } from './planner/usePlanner'
 import { JourneyForm } from './planner/JourneyForm'
 import { JourneyResults } from './planner/JourneyResults'
+import { optionJourney } from './planner/types'
 import type { Endpoint } from './planner/types'
 
 export default function App(): ReactElement {
   const [mode, setMode] = useState<'explore'|'plan'>('explore')
   const planner = usePlanner()
   const [picking, setPicking] = useState<Endpoint | null>(null)
-  const alternative = planner.state.status === 'ready' ? planner.state.result.alternatives.find(item => item.id === planner.state.selectedId) ?? null : null
+  const selected = planner.state.status === 'ready' ? planner.state.result.alternatives.find(item => optionJourney(item).id === planner.state.selectedId) : undefined
+  const alternative = selected ? optionJourney(selected) : null
   const catalogLoad = useHistoricalCatalog()
   const catalog = catalogLoad.state.status === 'ready' ? catalogLoad.state.catalog : null
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -43,8 +45,8 @@ export default function App(): ReactElement {
         </nav>
         <div className={styles.intro}>
           <p className={styles.eyebrow}>Duitama · Boyacá</p>
-          <h1>{mode === 'explore' ? 'Catálogo histórico' : 'Un viaje, una buseta'}</h1>
-          <p className={styles.subtitle}>{mode === 'explore' ? 'Consulta las rutas y sus sentidos documentados.' : 'Confirma dos lugares y compara viajes directos con caminatas calculadas.'}</p>
+          <h1>{mode === 'explore' ? 'Catálogo histórico' : 'Planificador de viajes'}</h1>
+          <p className={styles.subtitle}>{mode === 'explore' ? 'Consulta las rutas y sus sentidos documentados.' : 'Compara viajes directos y con un transbordo.'}</p>
         </div>
         <p className={styles.notice}>Recorrido histórico de 2016. Operación actual sin confirmar</p>
         <div className={styles.layout}>

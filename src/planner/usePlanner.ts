@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef } from 'react'
-import { planDirect, reversePlace, searchPlaces } from './client'
+import { planJourneyOptions, reversePlace, searchPlaces } from './client'
 import { initialPlannerState, plannerReducer } from './state'
 import type { Endpoint, Place } from './types'
 export function usePlanner() {
@@ -29,7 +29,7 @@ export function usePlanner() {
   const s = current.current; if (!s.origin.chosen || !s.destination.chosen) return
   abort('journey');const controller = new AbortController(), id = ++serial.current; requests.current.journey = controller
   dispatch({type:'loading',id})
-  try { const result = await planDirect({origin:s.origin.chosen.point,destination:s.destination.chosen.point,max_walk_m:s.maxWalk},controller.signal); if (!controller.signal.aborted) dispatch({type:'ready',id,result}) }
+  try { const result = await planJourneyOptions({origin:s.origin.chosen.point,destination:s.destination.chosen.point,max_walk_m:s.maxWalk},controller.signal); if (!controller.signal.aborted) dispatch({type:'ready',id,result}) }
   catch(e) { if (!controller.signal.aborted) dispatch({type:'error',id,message:e instanceof Error ? e.message : 'No se pudo planear el viaje.'}) }
  }
  return {state,edit,choose,search,plan,cancel,swap:()=>{abort('origin');abort('destination');abort('journey');dispatch({type:'swap'})},setMaxWalk:(value:300|500|800)=>{abort('journey');dispatch({type:'limit',value})},select:(id:string)=>dispatch({type:'select',id})}

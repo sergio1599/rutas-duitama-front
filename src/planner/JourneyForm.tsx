@@ -15,8 +15,8 @@ export function JourneyForm({planner}:{planner:Planner}) {
   },()=>{if(generation===locationGeneration.current)setLocationMessage('No se pudo obtener tu ubicación.')},{timeout:10000,maximumAge:0})
  }
  return <section className={styles.planner} aria-labelledby="planner-title" onChange={()=>{locationGeneration.current++}}>
-  <h2 id="planner-title">Planear viaje directo</h2>
-  <p>Elige y confirma ambos lugares. Se busca una sola buseta, sin transbordos.</p>
+  <h2 id="planner-title">Origen y destino</h2>
+  <p>Elige y confirma ambos lugares. La caminata entre busetas puede ser de hasta 300 m.</p>
   <p role="note" aria-label="Procesamiento externo">Desde tres caracteres, las sugerencias envían texto a servicios externos. Los puntos elegidos se usan para nombrarlos y calcular caminatas.</p>
   <PlaceInput planner={planner} endpoint="origin" />
   <button type="button" onClick={()=>{locationGeneration.current++;planner.swap()}}>Intercambiar origen y destino</button>
@@ -24,7 +24,7 @@ export function JourneyForm({planner}:{planner:Planner}) {
   <label htmlFor="max-walk">Caminata máxima por extremo</label>
   <select id="max-walk" value={planner.state.maxWalk} onChange={e=>planner.setMaxWalk(Number(e.target.value) as 300|500|800)}>{[300,500,800].map(n=><option key={n} value={n}>{n} m</option>)}</select>
   <button type="button" onClick={locate}>Usar mi ubicación como origen</button><p role="status">{locationMessage}</p>
-  <button type="button" disabled={!planner.state.origin.chosen || !planner.state.destination.chosen || planner.state.status==='loading'} onClick={()=>void planner.plan()}>Buscar viaje directo</button>
+  <button type="button" disabled={!planner.state.origin.chosen || !planner.state.destination.chosen || planner.state.status==='loading'} onClick={()=>void planner.plan()}>Buscar viajes</button>
   {planner.state.status==='loading' && <button type="button" onClick={planner.cancel}>Cancelar búsqueda</button>}
  </section>
 }

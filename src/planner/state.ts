@@ -1,10 +1,11 @@
-import type { Endpoint, Place, PlanResult } from './types'
+import { optionJourney } from './types'
+import type { Endpoint, JourneyOptionsResult, Place } from './types'
 export type EndpointState = { text: string; chosen: Place|null; places: Place[]; status:'idle'|'loading'|'error'|'ready'; message:string; requestId:number; revision:number }
 type Fields = { origin:EndpointState; destination:EndpointState; maxWalk:300|500|800; requestId:number; selectedId:string|null }
-export type PlannerState = Fields & ({status:'idle'} | {status:'loading'} | {status:'error'; message:string} | {status:'ready'; result:PlanResult})
+export type PlannerState = Fields & ({status:'idle'} | {status:'loading'} | {status:'error'; message:string} | {status:'ready'; result:JourneyOptionsResult})
 const empty = (): EndpointState => ({text:'',chosen:null,places:[],status:'idle',message:'',requestId:0,revision:0})
 export const initialPlannerState = (): PlannerState => ({status:'idle',origin:empty(),destination:empty(),maxWalk:500,requestId:0,selectedId:null})
-export type Action = {type:'label';endpoint:Endpoint;place:Place;label:string}|{type:'edit';endpoint:Endpoint;text:string}|{type:'choose';endpoint:Endpoint;place:Place}|{type:'placesLoading';endpoint:Endpoint;id:number}|{type:'placesReady';endpoint:Endpoint;id:number;places:Place[]}|{type:'placesError';endpoint:Endpoint;id:number;message:string}|{type:'swap'}|{type:'limit';value:300|500|800}|{type:'loading';id:number}|{type:'ready';id:number;result:PlanResult}|{type:'error';id:number;message:string}|{type:'cancel'}|{type:'select';id:string}
+export type Action = {type:'label';endpoint:Endpoint;place:Place;label:string}|{type:'edit';endpoint:Endpoint;text:string}|{type:'choose';endpoint:Endpoint;place:Place}|{type:'placesLoading';endpoint:Endpoint;id:number}|{type:'placesReady';endpoint:Endpoint;id:number;places:Place[]}|{type:'placesError';endpoint:Endpoint;id:number;message:string}|{type:'swap'}|{type:'limit';value:300|500|800}|{type:'loading';id:number}|{type:'ready';id:number;result:JourneyOptionsResult}|{type:'error';id:number;message:string}|{type:'cancel'}|{type:'select';id:string}
 function idle(s:PlannerState): PlannerState { return {status:'idle',origin:s.origin,destination:s.destination,maxWalk:s.maxWalk,requestId:s.requestId+1,selectedId:null} }
 export function plannerReducer(s:PlannerState,a:Action):PlannerState {
  switch(a.type) {
@@ -18,8 +19,12 @@ export function plannerReducer(s:PlannerState,a:Action):PlannerState {
  case 'placesReady': return s[a.endpoint].requestId === a.id ? {...s,[a.endpoint]:{...s[a.endpoint],status:'ready',places:a.places}} : s
  case 'placesError': return s[a.endpoint].requestId === a.id ? {...s,[a.endpoint]:{...s[a.endpoint],status:'error',message:a.message}} : s
  case 'loading': return {...idle(s),status:'loading',requestId:a.id}
- case 'ready': return s.requestId === a.id && s.status === 'loading' ? {...s,status:'ready',result:a.result,selectedId:a.result.alternatives[0]?.id ?? null} : s
+ case 'ready': {
+  if (s.requestId !== a.id || s.status !== 'loading') return s
+  const first = a.result.alternatives[0]
+  return {...s,status:'ready',result:a.result,selectedId:first ? optionJourney(first).id : null}
+ }
  case 'error': return s.requestId === a.id && s.status === 'loading' ? {...s,status:'error',message:a.message} : s
- case 'select': return s.status === 'ready' && s.result.alternatives.some(v=>v.id===a.id) ? {...s,selectedId:a.id} : s
+ case 'select': return s.status === 'ready' && s.result.alternatives.some(v=>optionJourney(v).id===a.id) ? {...s,selectedId:a.id} : s
  }
 }
