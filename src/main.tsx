@@ -1,6 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import '@radix-ui/themes/tokens.css'
+import '@radix-ui/themes/components.css'
 import './styles.css'
 
 const root = document.getElementById('root')

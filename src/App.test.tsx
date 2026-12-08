@@ -5,9 +5,47 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { candidate, controlledHttp, catalogFixture, dynamicFixture } from './test/controlledHttp'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.unstubAllGlobals(); localStorage.clear() })
 
 const historicalNotice = 'Recorrido histórico de 2016. Operación actual sin confirmar'
+
+function renderExplorer() {
+  const app = render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Explorar rutas' }))
+  return app
+}
+
+it('opens the planner before entering the catalog', () => {
+  controlledHttp()
+  render(<App />)
+  expect(screen.getByRole('button', { name: 'Planear viaje' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('combobox', { name: 'Origen' })).toBeVisible()
+})
+
+it('persists an explicit color theme when the app is reopened', () => {
+  controlledHttp()
+  const first = render(<App />)
+  fireEvent.change(screen.getByLabelText('Tema'), { target: { value: 'dark' } })
+  expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
+  first.unmount()
+  render(<App />)
+  expect(screen.getByLabelText('Tema')).toHaveValue('dark')
+  expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
+})
+
+it('responds to live system theme changes while Sistema is chosen', () => {
+  controlledHttp()
+  const media = Object.assign(new EventTarget(), { matches: false })
+  vi.stubGlobal('matchMedia', () => media)
+  render(<App />)
+  expect(screen.getByLabelText('Tema')).toHaveValue('system')
+  expect(document.documentElement).toHaveAttribute('data-theme', 'light')
+  act(() => {
+    media.matches = true
+    media.dispatchEvent(new Event('change'))
+  })
+  expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
+})
 
 it('renders unknown date and license on a loaded candidate while retaining an invalid pending direction', async () => {
   const { catalog, bytes } = dynamicFixture()
@@ -22,7 +60,7 @@ it('renders unknown date and license on a loaded candidate while retaining an in
   catalog.routes[0].source.timestamp = catalog.routes[0].source.license = null
   catalog.routes[0].reasons = ['source_timestamp_invalid', 'source_license_invalid']
   const requests = controlledHttp({ catalog })
-  render(<App />)
+  renderExplorer()
   await waitFor(() => expect(requests).toHaveLength(1))
   fireEvent.change(screen.getByRole('combobox', { name: 'Ruta histórica' }), { target: { value: 'A12' } })
   await act(async () => requests[1].respond(nullableBytes))
@@ -50,7 +88,7 @@ describe('historical catalog', () => {
       ? published.routes.find((route: { id: string }) => route.id === entry.id)
       : entry)
     const requests = controlledHttp({ catalog })
-    render(<App />)
+    renderExplorer()
     await waitFor(() => expect(requests).toHaveLength(1))
     const routeSelector = screen.getByRole('combobox', { name: 'Ruta histórica' })
     fireEvent.change(routeSelector, { target: { value: 'B7' } })
@@ -76,7 +114,7 @@ describe('historical catalog', () => {
 
   it('keeps the historical context and labeled selection available during loading and error', async () => {
     const requests = controlledHttp()
-    render(<App />)
+    renderExplorer()
     await waitFor(() => expect(requests).toHaveLength(1))
     expect(screen.getByRole('heading', { name: 'Catálogo histórico' })).toBeInTheDocument()
     expect(screen.getByText(historicalNotice)).toBeInTheDocument()
@@ -93,7 +131,7 @@ describe('historical catalog', () => {
 
   it('shows both directions with source evidence and clears old details while switching', async () => {
     const requests = controlledHttp()
-    render(<App />)
+    renderExplorer()
     await waitFor(() => expect(requests).toHaveLength(1))
     expect(requests).toHaveLength(1)
     await act(async () => requests[0].respond(candidate('A3-1')))
@@ -118,7 +156,7 @@ describe('historical catalog', () => {
 
   it('keeps A3-2 detail and viewport when an earlier A3-1 HTTP response arrives late', async () => {
     const requests = controlledHttp()
-    render(<App />)
+    renderExplorer()
     await waitFor(() => expect(requests).toHaveLength(1))
     fireEvent.change(screen.getByRole('combobox', { name: 'Sentido del recorrido' }), { target: { value: 'A3-2' } })
     await act(async () => requests[1].respond(candidate('A3-2')))
@@ -131,7 +169,7 @@ describe('historical catalog', () => {
 
   it('retries a failed HTTP request with the current selection', async () => {
     const requests = controlledHttp()
-    render(<App />)
+    renderExplorer()
     await waitFor(() => expect(requests).toHaveLength(1))
     expect(requests).toHaveLength(1)
     await act(async () => requests[0].reject(new TypeError('Failed to fetch')))
@@ -146,7 +184,7 @@ describe('historical catalog', () => {
 
   it('retains native selector focus through keyboard selection and completed loading', async () => {
     const requests = controlledHttp()
-    render(<App />)
+    renderExplorer()
     await waitFor(() => expect(requests).toHaveLength(1))
     const selector = screen.getByRole('combobox', { name: 'Sentido del recorrido' })
     selector.focus()
@@ -162,7 +200,7 @@ describe('historical catalog', () => {
 
   it('rejects wrong-route HTTP data without exposing a viewport or detail for another selection', async () => {
     const requests = controlledHttp()
-    render(<App />)
+    renderExplorer()
     await waitFor(() => expect(requests).toHaveLength(1))
     fireEvent.change(screen.getByRole('combobox', { name: 'Sentido del recorrido' }), { target: { value: 'A3-2' } })
     await act(async () => requests[1].respond(candidate('A3-1')))
@@ -179,7 +217,7 @@ it('lists naturally ordered routes and exposes pending source metadata without g
   catalog.routes[0].source.timestamp = catalog.routes[0].source.license = catalog.routes[0].source.sha256 = null
   catalog.routes[0].reasons = ['source_unreadable', 'future_reason']
   const requests = controlledHttp({ catalog })
-  render(<App />)
+  renderExplorer()
   await waitFor(() => expect(requests).toHaveLength(1))
   const routes = screen.getByRole('combobox', { name: 'Ruta histórica' })
   expect(within(routes).getAllByRole('option').slice(0, 11).map(option => option.textContent)).toEqual(['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'A10', 'A11'])
@@ -203,11 +241,11 @@ it('lists naturally ordered routes and exposes pending source metadata without g
 
 it('reports missing catalog and retries its actual HTTP request before selecting any geometry', async () => {
   const requests = controlledHttp({ autoCatalog: false })
-  render(<App />)
+  renderExplorer()
   expect(screen.getByRole('status')).toHaveTextContent(/Cargando catálogo/)
   await act(async () => requests[0].respond({}, 404))
   expect(screen.getByRole('status')).toHaveTextContent(/Catálogo.*404/)
-  expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+  expect(screen.queryByRole('combobox', { name: 'Ruta histórica' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Reintentar carga' }))
   expect(requests).toHaveLength(2)
   await act(async () => requests[1].respond(JSON.parse((await import('node:fs')).readFileSync('public/data/catalog/manifest.json', 'utf8'))))
@@ -220,9 +258,9 @@ it('makes an empty catalog clear and keeps the map without a line', async () => 
   const catalog = catalogFixture()
   catalog.routes = []
   const requests = controlledHttp({ catalog })
-  render(<App />)
+  renderExplorer()
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('No hay sentidos documentados'))
-  expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+  expect(screen.queryByRole('combobox', { name: 'Ruta histórica' })).not.toBeInTheDocument()
   expect(requests).toHaveLength(0)
   expect(document.querySelectorAll('.leaflet-container')).toHaveLength(1)
   expect(document.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(0)
@@ -231,7 +269,7 @@ it('makes an empty catalog clear and keeps the map without a line', async () => 
 it('loads a catalog-defined non-A3 candidate through the real adapter and renders one Leaflet line', async () => {
   const { catalog, bytes } = dynamicFixture()
   const requests = controlledHttp({ catalog })
-  render(<App />)
+  renderExplorer()
   await waitFor(() => expect(requests).toHaveLength(1))
   const original = document.querySelector('.leaflet-container')
   fireEvent.change(screen.getByRole('combobox', { name: 'Ruta histórica' }), { target: { value: 'A12' } })
@@ -250,7 +288,7 @@ it('loads a catalog-defined non-A3 candidate through the real adapter and render
   expect(document.querySelector('.leaflet-container')).toBe(original)
 })
 it('retains the same map while opening planner and returning to explorer', async () => {
- const requests = controlledHttp();render(<App />)
+ const requests = controlledHttp();renderExplorer()
  await waitFor(()=>expect(requests).toHaveLength(1))
  const map = document.querySelector('.leaflet-container')
  fireEvent.click(screen.getByRole('button',{name:'Planear viaje'}))

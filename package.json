@@ -17,6 +17,7 @@
     "build": "npm run verify:data && npm run typecheck && vite build"
   },
   "dependencies": {
+    "@radix-ui/themes": "3.2.1",
     "leaflet": "1.9.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",

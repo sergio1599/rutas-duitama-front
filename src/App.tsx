@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { Button, Theme } from '@radix-ui/themes'
+import { useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 import { RouteDetails } from './components/RouteDetails'
 import { RouteViewport } from './components/RouteViewport'
@@ -6,6 +7,8 @@ import { initialRoute, routeCodes, sourceLabel } from './data/catalog'
 import { useHistoricalCatalog } from './hooks/useHistoricalCatalog'
 import { useHistoricalRoute } from './hooks/useHistoricalRoute'
 import styles from './App.module.css'
+import { useThemePreference } from './hooks/useThemePreference'
+import type { ThemePreference } from './hooks/useThemePreference'
 import { usePlanner } from './planner/usePlanner'
 import { JourneyForm } from './planner/JourneyForm'
 import { JourneyResults } from './planner/JourneyResults'
@@ -13,11 +16,26 @@ import { optionJourney } from './planner/types'
 import type { Endpoint } from './planner/types'
 
 export default function App(): ReactElement {
-  const [mode, setMode] = useState<'explore'|'plan'>('explore')
+  const [mode, setMode] = useState<'explore'|'plan'>('plan')
+  const theme = useThemePreference()
   const planner = usePlanner()
+  const [editingRequest, setEditingRequest] = useState<number | null>(null)
+  const viewport = useRef<HTMLDivElement>(null)
   const [picking, setPicking] = useState<Endpoint | null>(null)
   const selected = planner.state.status === 'ready' ? planner.state.result.alternatives.find(item => optionJourney(item).id === planner.state.selectedId) : undefined
   const alternative = selected ? optionJourney(selected) : null
+  const summary = alternative && editingRequest !== planner.state.requestId
+
+  function revealMap() {
+    if (window.matchMedia?.('(max-width: 51.99rem)').matches) {
+      viewport.current?.scrollIntoView({ block: 'start' })
+    }
+  }
+  function stopPicking() {
+    if (picking) document.getElementById(`pick-${picking}`)?.focus()
+    setPicking(null)
+  }
+
   const catalogLoad = useHistoricalCatalog()
   const catalog = catalogLoad.state.status === 'ready' ? catalogLoad.state.catalog : null
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -33,22 +51,34 @@ export default function App(): ReactElement {
     : state.status === 'ready' ? `Recorrido ${entry.id} disponible: ${state.route.from} → ${state.route.to}.` : ''
 
   return (
-    <div className={styles.app}>
+    <Theme className={styles.app} appearance={theme.appearance} accentColor="teal" grayColor="sage" radius="medium">
       <header className={styles.header}>
-        <a className={styles.brand} href="#contenido">Rutas Duitama</a>
-        <span className={styles.context}>Archivo de recorridos urbanos</span>
-      </header>
-      <main id="contenido">
-        <nav aria-label="Modo de consulta">
-          <button type="button" aria-pressed={mode==='plan'} onClick={()=>setMode('plan')}>Planear viaje</button>
-          <button type="button" aria-pressed={mode==='explore'} onClick={()=>{planner.cancel();setPicking(null);setMode('explore')}}>Explorar rutas</button>
-        </nav>
-        <div className={styles.intro}>
-          <p className={styles.eyebrow}>Duitama · Boyacá</p>
-          <h1>{mode === 'explore' ? 'Catálogo histórico' : 'Planificador de viajes'}</h1>
-          <p className={styles.subtitle}>{mode === 'explore' ? 'Consulta las rutas y sus sentidos documentados.' : 'Compara viajes directos y con un transbordo.'}</p>
+        <div className={styles.headerContent}>
+          <a className={styles.brand} href="#contenido"><span className={styles.brandMark} aria-hidden="true" />Rutas Duitama</a>
+          <nav className={styles.modes} aria-label="Modo de consulta">
+            <Button variant={mode === 'plan' ? 'solid' : 'ghost'} type="button" aria-pressed={mode === 'plan'} onClick={() => setMode('plan')}>Planear viaje</Button>
+            <Button variant={mode === 'explore' ? 'solid' : 'ghost'} type="button" aria-pressed={mode === 'explore'} onClick={() => {
+              planner.cancel()
+              setPicking(null)
+              setMode('explore')
+            }}>Explorar rutas</Button>
+          </nav>
+          <label className={styles.themeSwitch}>
+            <span>Tema</span>
+            <select aria-label="Tema" value={theme.preference} onChange={event => theme.choosePreference(event.target.value as ThemePreference)}>
+              <option value="system">Sistema</option>
+              <option value="light">Claro</option>
+              <option value="dark">Oscuro</option>
+            </select>
+          </label>
         </div>
-        <p className={styles.notice}>Recorrido histórico de 2016. Operación actual sin confirmar</p>
+      </header>
+      <main className={styles.main} id="contenido">
+        <div className={styles.intro}>
+          <h1>{mode === 'explore' ? 'Catálogo histórico' : 'Planificador de viajes'}</h1>
+          <p>{mode === 'explore' ? 'Consulta las rutas y sus sentidos documentados.' : 'Compara viajes directos y con un transbordo.'}</p>
+        </div>
+        <p className={styles.notice}><span aria-hidden="true">!</span>Recorrido histórico de 2016. Operación actual sin confirmar</p>
         <div className={styles.layout}>
           <section className={styles.selection} aria-labelledby="selection-heading" hidden={mode!=='explore'}>
             <h2 id="selection-heading">Elige un recorrido</h2>
@@ -75,28 +105,49 @@ export default function App(): ReactElement {
             </div>}
             <p className={styles.loadStatus} role="status" aria-live="polite" aria-atomic="true">{statusMessage}</p>
             {(catalogLoad.state.status === 'error' || state.status === 'error') && (
-              <button className={styles.retry} type="button" onClick={catalogLoad.state.status === 'error' ? catalogLoad.retry : retry}>Reintentar carga</button>
+              <Button className={styles.retry} type="button" onClick={catalogLoad.state.status === 'error' ? catalogLoad.retry : retry}>Reintentar carga</Button>
             )}
             <div className={styles.selectionNote}>
               <h3>Una referencia histórica</h3>
               <p>Estos datos permiten explorar el trazado registrado. No confirman el servicio, horarios ni condiciones actuales.</p>
             </div>
           </section>
-          {mode==='plan' && <div className={styles.selection}>
-            <JourneyForm planner={planner} />
-            <div className={styles.mapChoices} aria-label="Elegir puntos en el mapa">
-              {(['origin', 'destination'] as const).map(endpoint => <button key={endpoint} type="button" aria-pressed={picking === endpoint} onClick={() => { planner.cancel(); setPicking(endpoint) }}>Elegir {endpoint === 'origin' ? 'origen' : 'destino'} en el mapa</button>)}
-              {picking && <button type="button" onClick={() => setPicking(null)}>Cancelar selección en mapa</button>}
-            </div>
-            <JourneyResults planner={planner} />
+          {mode === 'plan' && <div className={styles.searchPanel}>
+            {summary ? (
+              <section className={styles.summary} aria-label="Búsqueda actual">
+                <div className={styles.summaryHeader}>
+                  <h2>Tu viaje</h2>
+                  <Button type="button" size="2" variant="soft" onClick={() => {
+                    setEditingRequest(planner.state.requestId)
+                    requestAnimationFrame(() => document.getElementById('planner-origin')?.focus())
+                  }}>Editar búsqueda</Button>
+                </div>
+                <dl className={styles.summaryPlaces}>
+                  <div><dt>Origen</dt><dd>{planner.state.origin.chosen?.label}</dd></div>
+                  <div><dt>Destino</dt><dd>{planner.state.destination.chosen?.label}</dd></div>
+                </dl>
+                <p className={styles.summaryLimit}>Hasta {planner.state.maxWalk} m a pie por extremo</p>
+              </section>
+            ) : <JourneyForm planner={planner} picking={picking} onPick={endpoint => {
+              if (!endpoint) {
+                stopPicking()
+                return
+              }
+              planner.cancel()
+              setPicking(endpoint)
+              viewport.current?.querySelector<HTMLElement>('.leaflet-container')?.focus()
+            }} />}
           </div>}
-          <div className={styles.viewport}>
+          <div className={styles.viewport} ref={viewport}>
             <RouteViewport route={route} plannerOverlay={mode === 'plan' ? { origin: planner.state.origin.chosen?.point ?? null, destination: planner.state.destination.chosen?.point ?? null, alternative, picking } : undefined} onPick={point => {
               if (!picking) return
               planner.choose(picking, { id: `map-${picking}`, label: 'Punto seleccionado', point })
-              setPicking(null)
+              stopPicking()
             }} />
           </div>
+          {mode === 'plan' && <div className={styles.results} id="alternativas" tabIndex={-1}>
+            <JourneyResults planner={planner} onSelect={revealMap} />
+          </div>}
           {mode === 'explore' && entry && (route || state.status === 'needs_review') && (
             <div className={styles.details}><RouteDetails entry={entry} route={route} /></div>
           )}
@@ -109,6 +160,6 @@ export default function App(): ReactElement {
       <footer className={styles.footer}>
         <p>Datos históricos: <a href="https://www.openstreetmap.org/copyright">© colaboradores de OpenStreetMap</a>, bajo <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>.</p>
       </footer>
-    </div>
+    </Theme>
   )
 }

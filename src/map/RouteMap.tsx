@@ -1,3 +1,4 @@
+import { Button } from '@radix-ui/themes'
 import { useMemo, useState } from 'react'
 import type { ReactElement } from 'react'
 import { MapContainer, Polyline } from 'react-leaflet'
@@ -19,12 +20,26 @@ export function RouteMap({ route, plannerOverlay, onPick = () => {} }: { route: 
     : route?.positions.map(([lat, lng]): [number, number] => [lat, lng]) ?? null, [route, alternative, isPlanner])
   return <>
     <div className={styles.toolbar}>
-      <p className={styles.caption}><strong>{plannerOverlay ? 'Viaje sugerido' : route ? `${route.id} · Recorrido histórico` : 'Recorrido histórico'}</strong>{plannerOverlay ? plannerOverlay.picking ? 'Toca el mapa o muévelo con las flechas y confirma su centro.' : 'Caminatas discontinuas · busetas en líneas continuas.' : route ? `${route.from} → ${route.to}` : 'Sin recorrido para mostrar.'}</p>
-      <button className={styles.fit} type="button" disabled={!positions} onClick={() => setFitRequest(value => value + 1)}>{plannerOverlay ? 'Ver viaje completo' : 'Ver recorrido completo'}</button>
+      <div className={styles.caption}>
+        <strong>{isPlanner ? alternative ? 'Viaje sugerido' : 'Mapa de Duitama' : route ? `${route.id} · Recorrido histórico` : 'Recorrido histórico'}</strong>
+        {plannerOverlay?.picking ? 'Toca el mapa o muévelo con las flechas y confirma su centro.'
+          : alternative ? <div className={styles.legend} aria-label="Leyenda del viaje">
+            <span data-leg="walk">A pie</span>
+            <span>Buseta {'first' in alternative ? alternative.first.route_code : alternative.route_code}</span>
+            {'second' in alternative && <span data-leg="bus-two">Buseta {alternative.second.route_code}</span>}
+          </div>
+          : isPlanner ? 'Duitama, Boyacá' : route ? `${route.from} → ${route.to}` : 'Sin recorrido para mostrar.'}
+      </div>
+      <div className={styles.toolbarActions}>
+        {alternative && <a className={styles.resultsLink} href="#alternativas">Ver alternativas</a>}
+        {(alternative || !isPlanner) && <Button className={styles.fit} size="2" variant="soft" type="button" disabled={!positions} onClick={() => setFitRequest(value => value + 1)}>
+          {isPlanner ? 'Ver viaje completo' : 'Ver recorrido completo'}
+        </Button>}
+      </div>
     </div>
     <MapContainer center={[5.825, -73.035]} zoom={13} className={styles.map} scrollWheelZoom={false}>
       <TileLayerStatus />
-      {!plannerOverlay && positions && <Polyline positions={positions} pathOptions={{ color: '#0f766e', weight: 5, opacity: 1 }} />}
+      {!plannerOverlay && positions && <Polyline className="historical-line" positions={positions} pathOptions={{ color: '#0f766e', weight: 5, opacity: 1 }} />}
       {plannerOverlay && <PlannerLayers overlay={plannerOverlay} onPick={onPick} />}
       {plannerOverlay?.picking && <MapPickControl picking={plannerOverlay.picking} onPick={onPick} />}
       <MapEffects positions={positions} fitRequest={fitRequest} />

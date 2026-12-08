@@ -1,8 +1,8 @@
-.panel { background: white; border: 1px solid var(--border); border-radius: .85rem; padding: 1.4rem; }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: .85rem; padding: 1rem; }
 .heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
 .heading h2 { margin: 0; }
-.code { color: #115e59; background: #dff5ef; padding: .25rem .6rem; border-radius: .35rem; font-size: .8rem; font-weight: 750; }
-.direction { color: #183b3b; font-size: 1.05rem; font-weight: 650; }
+.code { color: var(--accent-ink); background: var(--accent-soft); padding: .25rem .6rem; border-radius: .35rem; font-size: .8rem; font-weight: 750; }
+.direction { color: var(--ink); font-size: 1.05rem; font-weight: 650; }
 .facts { margin: 0; display: grid; gap: .9rem; }
 .facts div { min-width: 0; }
 .facts dt { color: var(--muted); font-size: .75rem; margin-bottom: .2rem; }

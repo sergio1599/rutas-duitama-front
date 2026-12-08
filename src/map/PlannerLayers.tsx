@@ -65,7 +65,7 @@ export function PlannerLayers({ overlay, onPick }: { overlay: PlannerOverlay; on
         ? { color: '#6d28d9', weight: 4, dashArray: '7 7' }
         : { color: index === 1 ? '#0f766e' : '#a23224', weight: 6 }
       return <Polyline key={`${alternative.id}-${index}`}
-        className={`planner-leg planner-leg-${index}`}
+        className={`planner-leg planner-leg-${index} ${leg.kind === 'walk' ? 'walk-line' : index === 1 ? 'bus-one-line' : 'bus-two-line'}`}
         positions={leg.geometry.coordinates.map(([lon, lat]) => [lat, lon])}
         pathOptions={{ ...pathOptions, opacity: 1 }}>
         <Tooltip>{mapJourney?.labels[index]} · {Math.round(leg.distance_m)} m</Tooltip>

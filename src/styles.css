@@ -1,31 +1,111 @@
 :root {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #1e293b;
-  background: #f4f7f8;
+  font-family: "Segoe UI", system-ui, sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --accent: #0f766e;
-  --muted: #526277;
-  --border: #dbe4e7;
+  color-scheme: light;
+  --canvas: #f4f7f5;
+  --surface: #fff;
+  --surface-alt: #f5f8f6;
+  --ink: #122b25;
+  --muted: #52655f;
+  --border: #d9e3de;
+  --control-border: #a4b5ad;
+  --accent: #146653;
+  --solid: #146653;
+  --solid-hover: #0c5948;
+  --solid-ink: #fff;
+  --accent-ink: #075241;
+  --accent-soft: #dff2ea;
+  --active: #eaf7f1;
+  --warning: #fff4db;
+  --warning-ink: #704b0d;
+  --warning-border: #e6cd8f;
+  --focus: #197867;
+  --map-ground: #e8eeeb;
+  --map-tile-filter: none;
+  --route-one: #08716c;
+  --route-two: #a23828;
+  --route-two-soft: #f9eae3;
+  --route-walk: #6540b4;
+  --route-halo: #fff;
+  --shadow: 0 4px 16px #1830290a;
+}
+
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --canvas: #101918;
+  --surface: #172322;
+  --surface-alt: #1e2c2b;
+  --ink: #ecf6f1;
+  --muted: #a9beb7;
+  --border: #334743;
+  --control-border: #5b746d;
+  --accent: #8bddc6;
+  --solid: #79dbc4;
+  --solid-hover: #9be5d2;
+  --solid-ink: #10231e;
+  --accent-ink: #a7efdc;
+  --accent-soft: #204239;
+  --active: #1c3a33;
+  --warning: #3c3020;
+  --warning-ink: #f6d498;
+  --warning-border: #6a542e;
+  --focus: #8bddc6;
+  --map-ground: #263431;
+  --map-tile-filter: brightness(.54) saturate(.58) contrast(.88);
+  --route-one: #73e2d4;
+  --route-two: #ff9f85;
+  --route-two-soft: #472a28;
+  --route-walk: #d5b6ff;
+  --route-halo: #202923;
+  --shadow: 0 4px 16px #0003;
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; min-width: 0; background: var(--canvas); color: var(--ink); }
 h1, h2, h3, p { margin-top: 0; }
-h1 { font-size: clamp(2rem, 5vw, 2.8rem); line-height: 1.1; letter-spacing: -.035em; margin-bottom: .75rem; }
-h2 { font-size: 1.15rem; line-height: 1.4; }
+h1 { font-size: clamp(1.65rem, 3.5vw, 2.35rem); line-height: 1.08; letter-spacing: -.04em; margin-bottom: .4rem; }
+h2 { font-size: 1.125rem; line-height: 1.3; letter-spacing: -.02em; }
 h3 { font-size: .95rem; }
-p { line-height: 1.65; }
-a { color: var(--accent); text-underline-offset: .2em; }
-button, select { font: inherit; }
+p { line-height: 1.5; }
+a { color: var(--accent-ink); text-underline-offset: .2em; }
+button, input, select { font: inherit; }
 button { cursor: pointer; }
-button, select, a { -webkit-tap-highlight-color: transparent; }
-:focus-visible { outline: 3px solid #0284c7; outline-offset: 4px; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.radix-themes { --default-font-family: "Segoe UI", system-ui, sans-serif; }
+.radix-themes button { -webkit-tap-highlight-color: transparent; }
 
-.planner-pin { border: 2px solid white; border-radius: 50%; background: #145d57; color: white; text-align: center; line-height: 24px; font-weight: 700; box-shadow: 0 1px 5px #334155; }
-.planner-pin-destination { background: #6d28d9; }
-.planner-pin-boarding { background: #9a3412; border-radius: 4px; }
-.planner-pin-alighting { background: #1e40af; border-radius: 4px; }
-.planner-pin-transfer-alighting { background: #0f766e; border-radius: 4px; }
-.planner-pin-transfer-boarding { background: #a23224; border-radius: 4px; }
-.planner-map-pick button { max-width: 13rem; min-height: 44px; border: 2px solid #145d57; border-radius: .4rem; padding: .6rem; background: white; color: #145d57; font-family: inherit; cursor: pointer; }
+.leaflet-container .leaflet-tile-pane { filter: var(--map-tile-filter); }
+.leaflet-container .leaflet-bar,
+.leaflet-container .leaflet-tooltip { border-color: var(--control-border); }
+.leaflet-container .leaflet-bar a,
+.leaflet-container .leaflet-tooltip,
+.leaflet-container .leaflet-control-attribution {
+  color: var(--ink);
+  background: var(--surface);
+}
+.leaflet-container .leaflet-bar a { border-bottom-color: var(--border); }
+.leaflet-container .leaflet-bar a:hover,
+.leaflet-container .leaflet-bar a.leaflet-disabled { color: var(--muted); background: var(--surface-alt); }
+.leaflet-container .leaflet-control-attribution a { color: var(--accent-ink); }
+.leaflet-container .leaflet-tooltip-top::before { border-top-color: var(--control-border); }
+.leaflet-container .leaflet-tooltip-bottom::before { border-bottom-color: var(--control-border); }
+.leaflet-container .leaflet-tooltip-left::before { border-left-color: var(--control-border); }
+.leaflet-container .leaflet-tooltip-right::before { border-right-color: var(--control-border); }
+
+.planner-pin { border: 2px solid #fff; border-radius: 50%; background: #115947; color: #fff; text-align: center; line-height: 24px; font-weight: 750; box-shadow: 0 1px 5px #142922; }
+.planner-pin-destination { background: #9e3f26; }
+.planner-pin-boarding,
+.planner-pin-transfer-alighting { background: #075d61; border-radius: 6px; }
+.planner-pin-alighting,
+.planner-pin-transfer-boarding { background: #933926; border-radius: 6px; }
+.planner-map-pick button { max-width: 13rem; min-height: 44px; border: 2px solid var(--accent); border-radius: .55rem; padding: .6rem; background: var(--surface); color: var(--ink); font-family: inherit; cursor: pointer; }
+
+.leaflet-overlay-pane .historical-line,
+.leaflet-overlay-pane .bus-one-line { stroke: var(--route-one); }
+.leaflet-overlay-pane .bus-two-line { stroke: var(--route-two); }
+.leaflet-overlay-pane .walk-line { stroke: var(--route-walk); }
+.leaflet-overlay-pane .historical-line,
+.leaflet-overlay-pane .planner-leg { filter: drop-shadow(0 0 1px var(--route-halo)); }
