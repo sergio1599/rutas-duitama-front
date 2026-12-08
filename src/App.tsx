@@ -6,8 +6,16 @@ import { initialRoute, routeCodes, sourceLabel } from './data/catalog'
 import { useHistoricalCatalog } from './hooks/useHistoricalCatalog'
 import { useHistoricalRoute } from './hooks/useHistoricalRoute'
 import styles from './App.module.css'
+import { usePlanner } from './planner/usePlanner'
+import { JourneyForm } from './planner/JourneyForm'
+import { JourneyResults } from './planner/JourneyResults'
+import type { Endpoint } from './planner/types'
 
 export default function App(): ReactElement {
+  const [mode, setMode] = useState<'explore'|'plan'>('explore')
+  const planner = usePlanner()
+  const [picking, setPicking] = useState<Endpoint | null>(null)
+  const alternative = planner.state.status === 'ready' ? planner.state.result.alternatives.find(item => item.id === planner.state.selectedId) ?? null : null
   const catalogLoad = useHistoricalCatalog()
   const catalog = catalogLoad.state.status === 'ready' ? catalogLoad.state.catalog : null
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -29,14 +37,18 @@ export default function App(): ReactElement {
         <span className={styles.context}>Archivo de recorridos urbanos</span>
       </header>
       <main id="contenido">
+        <nav aria-label="Modo de consulta">
+          <button type="button" aria-pressed={mode==='plan'} onClick={()=>setMode('plan')}>Planear viaje</button>
+          <button type="button" aria-pressed={mode==='explore'} onClick={()=>{planner.cancel();setPicking(null);setMode('explore')}}>Explorar rutas</button>
+        </nav>
         <div className={styles.intro}>
           <p className={styles.eyebrow}>Duitama · Boyacá</p>
-          <h1>Catálogo histórico</h1>
-          <p className={styles.subtitle}>Consulta las rutas y sus sentidos documentados.</p>
+          <h1>{mode === 'explore' ? 'Catálogo histórico' : 'Un viaje, una buseta'}</h1>
+          <p className={styles.subtitle}>{mode === 'explore' ? 'Consulta las rutas y sus sentidos documentados.' : 'Confirma dos lugares y compara viajes directos con caminatas calculadas.'}</p>
         </div>
         <p className={styles.notice}>Recorrido histórico de 2016. Operación actual sin confirmar</p>
         <div className={styles.layout}>
-          <section className={styles.selection} aria-labelledby="selection-heading">
+          <section className={styles.selection} aria-labelledby="selection-heading" hidden={mode!=='explore'}>
             <h2 id="selection-heading">Elige un recorrido</h2>
             {catalog && entry && <div className={styles.controls}>
               <div>
@@ -68,10 +80,22 @@ export default function App(): ReactElement {
               <p>Estos datos permiten explorar el trazado registrado. No confirman el servicio, horarios ni condiciones actuales.</p>
             </div>
           </section>
+          {mode==='plan' && <div className={styles.selection}>
+            <JourneyForm planner={planner} />
+            <div className={styles.mapChoices} aria-label="Elegir puntos en el mapa">
+              {(['origin', 'destination'] as const).map(endpoint => <button key={endpoint} type="button" aria-pressed={picking === endpoint} onClick={() => { planner.cancel(); setPicking(endpoint) }}>Elegir {endpoint === 'origin' ? 'origen' : 'destino'} en el mapa</button>)}
+              {picking && <button type="button" onClick={() => setPicking(null)}>Cancelar selección en mapa</button>}
+            </div>
+            <JourneyResults planner={planner} />
+          </div>}
           <div className={styles.viewport}>
-            <RouteViewport route={route} />
+            <RouteViewport route={route} plannerOverlay={mode === 'plan' ? { origin: planner.state.origin.chosen?.point ?? null, destination: planner.state.destination.chosen?.point ?? null, alternative, picking } : undefined} onPick={point => {
+              if (!picking) return
+              planner.choose(picking, { id: `map-${picking}`, label: 'Punto seleccionado', point })
+              setPicking(null)
+            }} />
           </div>
-          {route ? <div className={styles.details}><RouteDetails route={route} /></div> : state.status === 'needs_review' ? <div className={styles.details}><RouteDetails entry={state.entry} /></div> : null}
+          {mode === 'explore' && (route ? <div className={styles.details}><RouteDetails route={route} /></div> : state.status === 'needs_review' ? <div className={styles.details}><RouteDetails entry={state.entry} /></div> : null)}
         </div>
         <aside className={styles.flexibleNote} aria-label="Parada y descenso flexible">
           <strong>Parada y descenso flexible</strong>

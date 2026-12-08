@@ -30,13 +30,15 @@ it('renders unknown date and license on a loaded candidate while retaining an in
   expect(detail).toHaveTextContent(/Extracción del origen.*Sin documentar/)
   expect(detail).toHaveTextContent(/Licencia de los datos.*Sin documentar/)
   expect(detail).not.toHaveTextContent('1970')
-  expect(document.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(1)
+  // The ready metadata commit can precede Leaflet's external layer effect.
+  // Wait for the actual drawn candidate before proving the pending selection clears it.
+  await waitFor(() => expect(document.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(1))
   fireEvent.change(screen.getByRole('combobox', { name: 'Ruta histórica' }), { target: { value: 'A1' } })
   expect(screen.getByRole('status')).toHaveTextContent(/A1-1.*Pendiente/)
   expect(detail).toHaveTextContent('La fecha declarada del origen no es válida')
   expect(detail).toHaveTextContent('La licencia declarada del origen está vacía o no es válida')
   expect(requests).toHaveLength(2)
-  expect(document.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(0)
+  await waitFor(() => expect(document.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(0))
 })
 
 describe('historical catalog', () => {
@@ -206,11 +208,23 @@ it('loads a catalog-defined non-A3 candidate through the real adapter and render
   await act(async () => requests[1].respond(bytes))
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/A12-1.*disponible/))
   expect(screen.getByRole('region', { name: 'Detalle del recorrido' })).toHaveTextContent('Sin documentar')
-  expect(document.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(1)
+  // React Leaflet attaches its external layer in an effect after the ready DOM commit.
+  await waitFor(() => expect(document.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(1))
   expect(document.querySelector('.leaflet-container')).toBe(original)
   await act(async () => requests[0].respond(candidate('A3-1')))
   expect(screen.getByRole('status')).toHaveTextContent(/A12-1.*disponible/)
   fireEvent.change(screen.getByRole('combobox', { name: 'Ruta histórica' }), { target: { value: 'A1' } })
-  expect(document.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(0)
+  await waitFor(() => expect(document.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(0))
   expect(document.querySelector('.leaflet-container')).toBe(original)
+})
+it('retains the same map while opening planner and returning to explorer', async () => {
+ const requests = controlledHttp();render(<App />)
+ await waitFor(()=>expect(requests).toHaveLength(1))
+ const map = document.querySelector('.leaflet-container')
+ fireEvent.click(screen.getByRole('button',{name:'Planear viaje'}))
+ expect(screen.getByLabelText('Origen')).toBeInTheDocument()
+ expect(document.querySelector('.leaflet-container')).toBe(map)
+ fireEvent.click(screen.getByRole('button',{name:'Explorar rutas'}))
+ expect(screen.getByRole('combobox',{name:'Ruta histórica'})).toBeEnabled()
+ expect(document.querySelector('.leaflet-container')).toBe(map)
 })

@@ -27,7 +27,7 @@ La selección inicial es A3-1 cuando existe; de lo contrario, el primer sentido 
 
 ## Datos locales y contrato
 
-`public/data/catalog/` contiene el catálogo completo y únicamente los dos GeoJSON candidatos, copiados byte por byte del backend `sergio1599/rutas-duitama-back`, commit `8d70082d0cfc083880a9472f35d4f37b9e6bc387`. El [manifiesto](public/data/catalog/manifest.json) fija ese commit y el SHA256 del catálogo. La fuente original es `jhergon/jhergon.github.io`, commit `3c09710127d387425898de578a0a91134b2f221e`; es un commit distinto del de implementación backend.
+`public/data/catalog/` contiene el catálogo completo y los 52 GeoJSON candidatos, copiados byte por byte del backend `sergio1599/rutas-duitama-back`, commit `8d70082d0cfc083880a9472f35d4f37b9e6bc387`. El [manifiesto](public/data/catalog/manifest.json) fija ese commit y el SHA256 del catálogo. La fuente original es `jhergon/jhergon.github.io`, commit `3c09710127d387425898de578a0a91134b2f221e`; es un commit distinto del de implementación backend.
 
 El navegador primero valida el manifiesto y el SHA256 de los bytes del catálogo mediante WebCrypto. Solo descarga la geometría del candidato seleccionado y valida su SHA256, identidad, procedencia, evidencia, fecha, licencia y coordenadas contra la entrada elegida. Los nombres de geometría son basenames seguros `<id>-candidate.geojson`. No se precargan todos los trazados, no se consulta GitHub desde el navegador y no se incluyen credenciales, paraderos inferidos ni geometría inventada.
 
@@ -47,8 +47,10 @@ Validación local de este incremento con Node 24: 117 pruebas unitarias y los 14
 
 ## Alcance y flujo
 
-React 19, TypeScript 6, Vite 8, Leaflet 1.9, React Leaflet 5, Vitest 5 y Playwright. El frontend sirve archivos estáticos y todavía no consume una API. El planificador, geocodificación, horarios, operación vigente y paraderos quedan para trabajos posteriores.
+React 19, TypeScript 6, Vite 8, Leaflet 1.9, React Leaflet 5, Vitest 5 y Playwright. El frontend conserva el explorador estático y consume la API opcional del planificador directo para buscar lugares y caminatas. Horarios, operación vigente y paraderos siguen sin verificar.
 
 Los cambios backend y frontend se revisan en sus respectivos repositorios mediante PR hacia `main`; este incremento no integra ni despliega automáticamente. El abordaje y descenso flexible se explica como contexto histórico sin inferir puntos seguros o permitidos.
 
 La prueba de datos distribuidos comprueba los 52 archivos reales. Un escenario de navegador recorre los 52 sentidos en cada viewport; las pruebas de pendientes usan un catálogo mixto explícito para conservar esas regresiones aunque la entrega ya no tenga pendientes geométricos.
+
+Verificación integrada del 2026-10-04: 157 pruebas unitarias y 28 escenarios Playwright pasan; tipos, lint, datos y build pasan. El navegador conectado a la API local real obtuvo cinco lugares y tres alternativas. Consultar [evidencia y límites](docs/data/direct-planner-verification.md); las respuestas conservan los estados sin verificar. La configuración pública VITE_API_BASE_URL apunta a la API (predeterminado http://127.0.0.1:8000/); ORS_API_KEY permanece exclusivamente en el backend. Publicación y CI pendientes del controlador.

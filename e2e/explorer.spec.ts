@@ -6,6 +6,8 @@ import { readFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const tileOrigin = 'https://tiles.a3.test'
+// Leaflet replaces discarded tiles with this transparent image before removal.
+const emptyTile = 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs='
 const tiles = /^https:\/\/tiles\.a3\.test\//
 const screenshots = '.superpowers/sdd/2026-10-04-catalogo-historico/screenshots'
 const test = base.extend<{ isolatedNetwork: void }>({
@@ -29,10 +31,15 @@ const test = base.extend<{ isolatedNetwork: void }>({
 
 test('uses only fixture tiles regardless of inherited provider configuration', async ({ page }) => {
   await page.goto('./')
-  await expect(page.locator('.leaflet-tile-loaded').first()).toBeVisible()
-  const sources = await page.locator('.leaflet-tile').evaluateAll(images => images.map(image => image.getAttribute('src')))
-  expect(sources.length).toBeGreaterThan(0)
-  expect(sources.every(url => new URL(url!).origin === 'https://tiles.a3.test')).toBe(true)
+  await expect(page.getByRole('status')).toContainText('A3-1 disponible')
+  await expect.poll(() => page.locator('.leaflet-tile').evaluateAll((images, allowed) => {
+    const sources = images.map(image => image.getAttribute('src'))
+    return {
+      unexpected: sources.filter(url => url !== allowed.emptyTile && (!url || new URL(url).origin !== allowed.tileOrigin)),
+      hasLoadedFixture: images.some(image => image.classList.contains('leaflet-tile-loaded') &&
+        image.getAttribute('src') !== allowed.emptyTile && new URL(image.getAttribute('src')!).origin === allowed.tileOrigin),
+    }
+  }, { emptyTile, tileOrigin })).toEqual({ unexpected: [], hasLoadedFixture: true })
   await expect(page.getByText(/Fondo del mapa no disponible/)).toHaveCount(0)
 })
 
@@ -81,18 +88,21 @@ test('both directions, persistent map, keyboard fit, resize and subdirectory ass
   const firstPath = await line.getAttribute('d')
   await expectHistoricalEndpoints(page, 'A3-1')
   // Bounds must keep the rendered historical endpoints in the map viewport.
-  const box = await line.boundingBox()
-  const frame = await map.boundingBox()
   if (info.project.name === 'mobile') {
     await expect(selector).toBeInViewport()
     await expect(page.getByText('Recorrido histórico de 2016. Operación actual sin confirmar')).toBeInViewport()
-    const visibleHeight = Math.max(0, Math.min(box!.y + box!.height, page.viewportSize()!.height) - Math.max(box!.y, 0))
-    expect(visibleHeight).toBeGreaterThan(box!.height * 0.6)
+    // Initial fold position varies with system-font wrapping; inspect the map by scrolling.
+    await map.scrollIntoViewIfNeeded()
+    await expect(line).toBeInViewport({ ratio: 1 })
   }
+  const box = await line.boundingBox()
+  const frame = await map.boundingBox()
   expect(box!.width).toBeGreaterThan(30)
   expect(box!.height).toBeGreaterThan(30)
   expect(box!.x).toBeGreaterThanOrEqual(frame!.x)
   expect(box!.y).toBeGreaterThanOrEqual(frame!.y)
+  expect(box!.x + box!.width).toBeLessThanOrEqual(frame!.x + frame!.width)
+  expect(box!.y + box!.height).toBeLessThanOrEqual(frame!.y + frame!.height)
   mkdirSync(screenshots, { recursive: true })
   await page.screenshot({ path: `${screenshots}/${info.project.name}-a3-1.png`, fullPage: true })
   await selector.focus()

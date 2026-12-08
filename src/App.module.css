@@ -53,3 +53,8 @@
   .viewport { grid-column: 2; }
   .details { grid-column: 2; }
 }
+
+.mapChoices { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+.mapChoices button, .app nav button { min-height: 44px; padding: .55rem .75rem; border: 1px solid #96b8b3; border-radius: .45rem; background: #f1f8f6; color: #145d57; cursor: pointer; }
+.mapChoices button[aria-pressed=true], .app nav button[aria-pressed=true] { background: #145d57; color: white; }
+.app nav { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
