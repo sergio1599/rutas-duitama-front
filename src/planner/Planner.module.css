@@ -40,12 +40,12 @@
   padding: .6rem .65rem; border: 1px solid var(--border); border-radius: .52rem; background: var(--surface-alt); color: var(--ink);
   text-align: start;
 }
-.results [data-operator-family=A] { --operator-accent: #36825e; --operator-ink: #174e38; --operator-soft: #dff2e8; }
-.results [data-operator-family=B] { --operator-accent: #3976b7; --operator-ink: #205690; --operator-soft: #e3effd; }
-.results [data-operator-family=C] { --operator-accent: #a96d1b; --operator-ink: #704610; --operator-soft: #fff0d2; }
-:global(:root[data-theme=dark]) .results [data-operator-family=A] { --operator-accent: #7acba4; --operator-ink: #b2ecd0; --operator-soft: #213e31; }
-:global(:root[data-theme=dark]) .results [data-operator-family=B] { --operator-accent: #81b6fc; --operator-ink: #b8d9ff; --operator-soft: #253d5a; }
-:global(:root[data-theme=dark]) .results [data-operator-family=C] { --operator-accent: #e5ad54; --operator-ink: #ffda9a; --operator-soft: #48351e; }
+.results [data-operator-family=A] { --operator-accent: #527ca8; --operator-ink: #163f68; --operator-soft: #f7fbff; --operator-outline: #95b4d2; }
+.results [data-operator-family=B] { --operator-accent: #235fa8; --operator-ink: #fff; --operator-soft: #19538f; }
+.results [data-operator-family=C] { --operator-accent: #ac7910; --operator-ink: #30343b; --operator-soft: #f5cf53; }
+:global(:root[data-theme=dark]) .results [data-operator-family=A] { --operator-accent: #94bee9; --operator-ink: #153f69; --operator-soft: #e4effa; --operator-outline: #94bee9; }
+:global(:root[data-theme=dark]) .results [data-operator-family=B] { --operator-accent: #8bbdff; --operator-ink: #fff; --operator-soft: #255a99; }
+:global(:root[data-theme=dark]) .results [data-operator-family=C] { --operator-accent: #f5cf53; --operator-ink: #30343b; --operator-soft: #f5cf53; }
 .alternative[data-operator-family] { box-shadow: inset 3px 0 0 var(--operator-accent); }
 .alternative:hover { border-color: var(--control-border); }
 .alternative[aria-pressed=true] { border-color: var(--accent); background: var(--active); box-shadow: inset 3px 0 0 var(--operator-accent, var(--accent)); }
@@ -53,7 +53,7 @@
 .cardRoute { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: .4rem; align-items: center; }
 .routePill {
   color: var(--operator-ink, var(--ink)); background: var(--operator-soft, var(--border));
-  padding: .1rem .3rem; border-radius: .32rem; text-align: center; font-size: .95rem; font-weight: 750;
+  padding: .1rem .3rem; border-radius: .32rem; box-shadow: inset 0 0 0 1px var(--operator-outline, transparent); text-align: center; font-size: .95rem; font-weight: 750;
 }
 .operatorName { font-size: .79rem; font-weight: 650; overflow-wrap: anywhere; }
 .activeHint { color: var(--accent-ink); font-size: .72rem; font-weight: 700; text-align: right; align-self: start; grid-column: 2; }
