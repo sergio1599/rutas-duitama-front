@@ -30,7 +30,6 @@ try {
       const label = `${endpoint} transbordo`
       await page.getByRole('combobox', {name: endpoint, exact: true}).fill(label)
       await page.getByRole('option', {name: label, exact: true}).click()
-      await page.getByRole('button', {name: `Confirmar ${endpoint.toLowerCase()}`, exact: true}).click()
     }
   } else {
     // Search uses the real client/hook; labels and coordinates are never logged.
@@ -51,7 +50,6 @@ try {
     await page.evaluate(point => Object.defineProperty(navigator, 'geolocation', {configurable: true, value: {getCurrentPosition: callback => callback({coords: {latitude: point[1], longitude: point[0]}})}}), destination)
     await page.getByRole('button', {name: 'Usar mi ubicación como origen', exact: true}).click()
     await page.getByRole('button', {name: 'Intercambiar origen y destino', exact: true}).click()
-    await page.getByLabel('Caminata máxima por extremo').selectOption('300')
   }
   const pending = page.waitForResponse(response => response.url().endsWith('/journeys/options'), {timeout: 35000})
   const start = performance.now()
@@ -72,17 +70,17 @@ try {
   if (body.outcome === 'ready') {
     const results = page.getByRole('region', {name: 'Resultados del viaje'})
     const paths = page.locator('.leaflet-overlay-pane path.planner-leg')
-    const transferIndex = body.alternatives.findIndex(option => option.kind === 'transfer')
-    const selectedIndex = transferIndex < 0 ? 0 : transferIndex
-    const button = results.getByRole('listitem').nth(selectedIndex).getByRole('button')
+    const transfer = body.alternatives.find(option => option.kind === 'transfer')
+    const group = results.getByRole('list', {name: transfer ? 'Con transbordo' : 'Viajes directos'})
+    const button = group.getByRole('button').first()
     await button.click()
     assert.equal(await button.getAttribute('aria-pressed'), 'true')
-    const legCount = transferIndex < 0 ? 3 : 5
+    const legCount = transfer ? 5 : 3
     await paths.nth(legCount - 1).waitFor({state: 'attached'})
     summary.drawnLegs = await paths.count()
     assert.equal(summary.drawnLegs, legCount)
-    if (transferIndex >= 0) {
-      const { first, second } = body.alternatives[transferIndex]
+    if (transfer) {
+      const { first, second } = transfer
       await page.getByRole('button', {name: `Descenso para transbordar de la ruta ${first.route_code}`, exact: true}).waitFor()
       await page.getByRole('button', {name: `Abordaje de transbordo en la ruta ${second.route_code}`, exact: true}).waitFor()
     }

@@ -31,6 +31,7 @@ const test = base.extend<{ isolatedNetwork: void }>({
 
 test('uses only fixture tiles regardless of inherited provider configuration', async ({ page }) => {
   await page.goto('./')
+  await page.getByRole('button', { name: 'Explorar rutas', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('A3-1 disponible')
   await expect.poll(() => page.locator('.leaflet-tile').evaluateAll((images, allowed) => {
     const sources = images.map(image => image.getAttribute('src'))
@@ -78,6 +79,7 @@ test('both directions, persistent map, keyboard fit, resize and subdirectory ass
   page.on('pageerror', error => errors.push(error.message))
   page.on('request', request => { if (request.url().includes('/data/')) requests.push(request.url()) })
   await page.goto('./')
+  await page.getByRole('button', { name: 'Explorar rutas', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Catálogo histórico' })).toBeVisible()
   const map = page.locator('.leaflet-container')
   const line = page.locator('.leaflet-overlay-pane path')
@@ -117,18 +119,27 @@ test('both directions, persistent map, keyboard fit, resize and subdirectory ass
   expect(await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)).toBe(original)
   await page.screenshot({ path: `${screenshots}/${info.project.name}-a3-2.png`, fullPage: true })
   await map.scrollIntoViewIfNeeded()
-  const beforePan = await line.getAttribute('d')
+  const relativePosition = () => line.evaluate(element => {
+    const route = element.getBoundingClientRect()
+    const frame = element.closest('.leaflet-container')!.getBoundingClientRect()
+    return [Math.round(route.x - frame.x), Math.round(route.y - frame.y)]
+  })
+  const beforePan = await relativePosition()
   const area = await map.boundingBox()
   await page.mouse.move(area!.x + 100, area!.y + 100)
   await page.mouse.down()
   await page.mouse.move(area!.x + 280, area!.y + 180, { steps: 12 })
   await page.mouse.up()
-  await expect(line).not.toHaveAttribute('d', beforePan!)
-  const fit = page.getByRole('button', { name: 'Ver recorrido completo' })
+  await expect.poll(relativePosition).not.toEqual(beforePan)
+  const fit = page.getByRole('button', { name: 'Recentrar recorrido' })
   await fit.focus()
   await fit.press('Enter')
   await expect(fit).toBeFocused()
-  await expect(line).toHaveAttribute('d', beforePan!)
+  // Leaflet can round the fitted position differently by one CSS pixel after panning.
+  await expect.poll(async () => {
+    const afterFit = await relativePosition()
+    return Math.max(...afterFit.map((coordinate, index) => Math.abs(coordinate - beforePan[index])))
+  }).toBeLessThanOrEqual(1)
   await page.setViewportSize({ width: 540, height: 900 })
   await expect.poll(() => map.evaluate(element => element.clientWidth)).toBeLessThan(540)
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
@@ -146,6 +157,7 @@ test('invalid selection clears its line; keyboard retry preserves map', async ({
     contentType: 'application/json', body: invalid ? '{"type":"FeatureCollection","features":[]}' : readFileSync('public/data/catalog/A3-2-candidate.geojson', 'utf8'),
   }))
   await page.goto('./')
+  await page.getByRole('button', { name: 'Explorar rutas', exact: true }).click()
   const map = page.locator('.leaflet-container')
   const line = page.locator('.leaflet-overlay-pane path')
   await expect(line).toHaveCount(1)
@@ -166,6 +178,7 @@ test('invalid selection clears its line; keyboard retry preserves map', async ({
 test('failed background keeps route, detail, warning and attribution readable', async ({ page }, info) => {
   await page.route(tiles, route => route.abort('failed'))
   await page.goto('./')
+  await page.getByRole('button', { name: 'Explorar rutas', exact: true }).click()
   await expect(page.getByText(/Fondo del mapa no disponible/)).toBeVisible()
   await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(1)
   await expect(page.getByRole('region', { name: 'Detalle del recorrido' })).toContainText('Cerro Pino → San Luis')
@@ -190,6 +203,7 @@ test('catalog-defined non-A3 candidate, native route keyboard and pending metada
   const geometryRequests: string[] = []
   page.on('request', request => { if (request.url().endsWith('-candidate.geojson')) geometryRequests.push(request.url()) })
   await page.goto('./')
+  await page.getByRole('button', { name: 'Explorar rutas', exact: true }).click()
   const map = page.locator('.leaflet-container')
   const line = page.locator('.leaflet-overlay-pane path')
   await expect(line).toHaveCount(1)
@@ -213,7 +227,7 @@ test('catalog-defined non-A3 candidate, native route keyboard and pending metada
   await expect(detail).toContainText('No se pudo leer el archivo de origen')
   await expect(detail).toContainText('future reason')
   await expect(detail).not.toContainText('1970')
-  await expect(page.getByRole('button', { name: 'Ver recorrido completo' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Recentrar recorrido' })).toBeDisabled()
   expect(geometryRequests.map(url => new URL(url).pathname)).toEqual(['/piloto/data/catalog/A3-1-candidate.geojson', '/piloto/data/catalog/A12-1-candidate.geojson'])
   expect(await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)).toBe(original)
 })
@@ -237,6 +251,7 @@ test('a candidate selected before pending cannot restore its line when the respo
     delivered()
   })
   await page.goto('./')
+  await page.getByRole('button', { name: 'Explorar rutas', exact: true }).click()
   await requestStarted
   const map = page.locator('.leaflet-container')
   const original = await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)
@@ -246,7 +261,7 @@ test('a candidate selected before pending cannot restore its line when the respo
   await responseDelivered
   await expect(page.getByRole('region', { name: 'Detalle del recorrido' })).toContainText('A1-1')
   await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Ver recorrido completo' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Recentrar recorrido' })).toBeDisabled()
   expect(await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)).toBe(original)
 })
 
@@ -256,6 +271,7 @@ test('every shipped historical direction loads its real geometry into the persis
   expect(catalog.routes).toHaveLength(52)
   expect(catalog.routes.every((entry: { status: string }) => entry.status === 'candidate')).toBe(true)
   await page.goto('./')
+  await page.getByRole('button', { name: 'Explorar rutas', exact: true }).click()
   const map = page.locator('.leaflet-container')
   await expect(page.getByRole('status')).toContainText('A3-1 disponible')
   const original = await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)

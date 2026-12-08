@@ -1,3 +1,5 @@
+import { operatorFamily } from '../data/routeOperators'
+import { Button } from '@radix-ui/themes'
 import { useMemo, useState } from 'react'
 import type { ReactElement } from 'react'
 import { MapContainer, Polyline } from 'react-leaflet'
@@ -8,23 +10,42 @@ import { PlannerLayers } from './PlannerLayers'
 import type { PlannerOverlay } from './PlannerLayers'
 import type { Point } from '../planner/types'
 import { TileLayerStatus } from './TileLayerStatus'
+import type { Basemap, MapAppearance } from './config'
 import styles from '../components/RouteViewport.module.css'
 
-export function RouteMap({ route, plannerOverlay, onPick = () => {} }: { route: HistoricalRoute | null; plannerOverlay?: PlannerOverlay; onPick?: (point: Point) => void }): ReactElement {
+export function RouteMap({ route, plannerOverlay, onPick = () => {}, basemap, appearance }: { route: HistoricalRoute | null; basemap: Basemap; appearance: MapAppearance; plannerOverlay?: PlannerOverlay; onPick?: (point: Point) => void }): ReactElement {
   const [fitRequest, setFitRequest] = useState(0)
   const isPlanner = plannerOverlay !== undefined
   const alternative = plannerOverlay?.alternative
+  const firstBus = alternative && ('first' in alternative ? alternative.first : alternative)
+  const secondBus = alternative && 'second' in alternative ? alternative.second : null
+  const family = route && operatorFamily({ route_code: route.id.split('-')[0] })
   const positions = useMemo(() => isPlanner
     ? alternative?.legs.flatMap(leg => leg.geometry.coordinates.map(([lon, lat]): [number, number] => [lat, lon])) ?? null
     : route?.positions.map(([lat, lng]): [number, number] => [lat, lng]) ?? null, [route, alternative, isPlanner])
   return <>
     <div className={styles.toolbar}>
-      <p className={styles.caption}><strong>{plannerOverlay ? 'Viaje sugerido' : route ? `${route.id} · Recorrido histórico` : 'Recorrido histórico'}</strong>{plannerOverlay ? plannerOverlay.picking ? 'Toca el mapa o muévelo con las flechas y confirma su centro.' : 'Caminatas discontinuas · busetas en líneas continuas.' : route ? `${route.from} → ${route.to}` : 'Sin recorrido para mostrar.'}</p>
-      <button className={styles.fit} type="button" disabled={!positions} onClick={() => setFitRequest(value => value + 1)}>{plannerOverlay ? 'Ver viaje completo' : 'Ver recorrido completo'}</button>
+      <div className={styles.caption}>
+        <strong>{isPlanner ? alternative ? 'Viaje sugerido' : 'Mapa de Duitama' : route ? `${route.id} · Recorrido histórico` : 'Recorrido histórico'}</strong>
+        {plannerOverlay?.picking ? 'Toca el mapa o muévelo con las flechas y confirma su centro.'
+          : alternative ? <div className={styles.legend} aria-label="Leyenda del viaje">
+            <span data-leg="walk">A pie</span>
+            {firstBus && <span data-operator-family={operatorFamily(firstBus)}>Buseta {firstBus.route_code}</span>}
+            {secondBus && <span data-leg="bus-two" data-operator-family={operatorFamily(secondBus)}>Buseta {secondBus.route_code}</span>}
+          </div>
+          : isPlanner ? <span className={styles.mapLocation}>Boyacá, Colombia</span> : route ? `${route.from} → ${route.to}` : 'Sin recorrido para mostrar.'}
+      </div>
+      <div className={styles.toolbarActions}>
+        {alternative && <a className={styles.resultsLink} href="#alternativas">Ver alternativas</a>}
+        {(alternative || !isPlanner) && <Button className={styles.fit} size="2" variant="soft" type="button" disabled={!positions} onClick={() => setFitRequest(value => value + 1)}>
+          <span className={styles.fitMark} aria-hidden="true" />
+          {isPlanner ? 'Ver viaje completo' : 'Recentrar recorrido'}
+        </Button>}
+      </div>
     </div>
     <MapContainer center={[5.825, -73.035]} zoom={13} className={styles.map} scrollWheelZoom={false}>
-      <TileLayerStatus />
-      {!plannerOverlay && positions && <Polyline positions={positions} pathOptions={{ color: '#0f766e', weight: 5, opacity: 1 }} />}
+      <TileLayerStatus key={`${appearance}:${basemap.url}`} basemap={basemap} />
+      {!plannerOverlay && positions && <Polyline className={family ? `historical-line operator-line-${family}` : 'historical-line'} positions={positions} pathOptions={{ weight: 5, opacity: 1 }} />}
       {plannerOverlay && <PlannerLayers overlay={plannerOverlay} onPick={onPick} />}
       {plannerOverlay?.picking && <MapPickControl picking={plannerOverlay.picking} onPick={onPick} />}
       <MapEffects positions={positions} fitRequest={fitRequest} />

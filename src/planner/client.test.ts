@@ -1,7 +1,8 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
 import examples from '../../docs/contracts/direct-planner-v1/examples.json'
+import catalog from '../../public/data/catalog/catalog.json'
 import { mixedOptions } from '../test/journeyFixtures'
-import { parseJourneyOptions, parsePlanResult, parsePlacesResult, searchPlaces } from './client'
+import { planJourneyOptions, parseJourneyOptions, parsePlanResult, parsePlacesResult, searchPlaces } from './client'
 afterEach(() => vi.unstubAllGlobals())
 describe('planner boundary', () => {
   it('accepts the canonical backend response', () => expect(parsePlanResult(examples.direct_responses[0], examples.direct_request).alternatives).toHaveLength(1))
@@ -23,6 +24,49 @@ describe('planner boundary', () => {
   })
 })
 describe('combined journey options', () => {
+  const mixed = mixedOptions()
+  const [direct, transfer] = mixed.alternatives
+  const directs = catalog.routes.filter(route => route.geometry).slice(0, 7).map(route => {
+    const option = structuredClone(direct)
+    Object.assign(option.journey, {
+      id: `direct-${route.id}`,
+      pattern_id: route.id,
+      route_code: route.route_code,
+      direction: route.direction,
+      operator: route.operator,
+    })
+    option.journey.legs[1].provenance = {
+      pattern_id: route.id,
+      source_sha256: route.source.sha256 ?? undefined,
+      geometry_sha256: route.geometry?.sha256,
+    }
+    return option
+  })
+  const transfers = Array.from({ length: 4 }, (_, index) => ({ ...transfer, id: `transfer-${index}` }))
+
+  it('accepts six direct routes and three transfers in a single response', () => {
+    const body = { ...mixed, alternatives: [...directs.slice(0, 6), ...transfers.slice(0, 3)] }
+    expect(parseJourneyOptions(body, examples.direct_request)).toEqual(body)
+  })
+
+  it.each([['direct', directs], ['transfer', transfers]] as const)('rejects a response that exceeds the %s limit', (_, alternatives) => {
+    expect(() => parseJourneyOptions({ ...mixed, alternatives }, examples.direct_request)).toThrow(/incompatible/)
+  })
+
+  it('keeps the legacy direct endpoint capped at three', () => {
+    const body = { ...examples.direct_responses[0], alternatives: directs.slice(0, 4).map(option => option.journey) }
+    expect(() => parsePlanResult(body, examples.direct_request)).toThrow(/incompatible/)
+  })
+
+  it('reports the walking request limit without exposing provider details', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({
+      code: 'provider_rate_limited', message: 'secret address key',
+    }), {status:429}))
+    await expect(planJourneyOptions(examples.direct_request, new AbortController().signal)).rejects.toThrow(
+      /^El servicio de caminatas alcanzó su límite de solicitudes\. Intenta más tarde\.$/,
+    )
+  })
+
   it('preserves the backend order of mixed results', () => {
     const mixed = mixedOptions()
     const body = { ...mixed, alternatives: [...mixed.alternatives].reverse() }

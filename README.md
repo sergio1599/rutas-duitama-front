@@ -37,7 +37,9 @@ Consultar el [contrato y procedencia](docs/data/catalog-provenance.md) y el [dis
 
 ## Mapa y pruebas
 
-El fondo predeterminado usa `https://tile.openstreetmap.org/{z}/{x}/{y}.png` y necesita red. `.env.example` documenta `VITE_TILE_URL` y `VITE_TILE_ATTRIBUTION`. Vite incorpora esos valores al compilar. La atribución HTML procede de la configuración del responsable, nunca del GeoJSON; conservar los créditos del proveedor y de los datos históricos. Si las teselas fallan, un aviso acompaña a la línea, el detalle y la atribución. Una tanda exitosa retira el aviso. No hay precarga masiva, almacenamiento offline ni service worker.
+El fondo predeterminado usa OpenStreetMap y necesita red. Para activar Positron en tema claro y Dark Matter en tema oscuro, solicita una [clave de CARTO Basemaps](https://carto.com/basemaps/apikey/), configura `VITE_CARTO_BASEMAPS_KEY` en `.env.local` o en el entorno de compilación y vuelve a compilar. La clave queda visible en el cliente y en las solicitudes al CDN. Puedes limitarla a los dominios de la aplicación desde el panel de CARTO.
+
+Un `VITE_TILE_URL` explícito tiene prioridad sobre CARTO. Si despliegas con un proveedor alternativo, configura también sus créditos en `VITE_TILE_ATTRIBUTION`. Vite incorpora estos valores al compilar. La aplicación muestra los créditos de OpenStreetMap y, cuando corresponde, de CARTO. La atribución HTML procede de la configuración del responsable del despliegue. Si las teselas fallan, un aviso acompaña a la línea, el detalle y la atribución. Una tanda exitosa o un cambio de fondo retira el aviso. No hay precarga masiva, almacenamiento offline ni service worker.
 
 Las pruebas de interfaz ejecutan el hook, el adaptador, WebCrypto y Leaflet reales con respuestas HTTP controladas. Cubren selección dinámica, pendientes sin geometría, nulabilidad, errores/reintentos y cambios rápidos A→B→A con respuestas tardías.
 

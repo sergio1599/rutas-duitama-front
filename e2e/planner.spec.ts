@@ -55,16 +55,16 @@ function journey(query = examples.direct_request, gaps = false) {
 
 async function start(page: Page) {
   await page.goto('./')
+  await page.getByRole('button', { name: 'Explorar rutas', exact: true }).click()
   await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(1)
   await page.locator('.leaflet-container').evaluate(element => { (window as unknown as { originalMap: Element }).originalMap = element })
   await page.getByRole('button', { name: 'Planear viaje', exact: true }).click()
 }
 
-async function confirm(page: Page) {
+async function choosePlaces(page: Page) {
   for (const label of ['Origen', 'Destino']) {
     await page.getByRole('combobox', { name: label, exact: true }).fill(`${label} ejemplo`)
     await page.getByRole('option', { name: `${label} ejemplo`, exact: true }).click()
-    await page.getByRole('button', { name: `Confirmar ${label.toLowerCase()}` }).click()
   }
 }
 
@@ -78,7 +78,7 @@ async function stableMap(page: Page) {
   expect(await page.locator('.leaflet-container').evaluate(element => element === (window as unknown as { originalMap: Element }).originalMap)).toBe(true)
 }
 
-test('suggestion_keyboard_selection_needs_confirmation', async ({page}, info) => {
+test('keyboard_selection_places_a_marker', async ({page}, info) => {
   await start(page)
   const input=page.getByRole('combobox',{name:'Origen',exact:true})
   await input.fill('Origen ejemplo')
@@ -87,17 +87,14 @@ test('suggestion_keyboard_selection_needs_confirmation', async ({page}, info) =>
   await page.screenshot({path:`${screenshots}/${info.project.name}-suggestions.png`,fullPage:true})
   await input.press('ArrowDown')
   await input.press('Enter')
-  await expect(page.getByRole('button',{name:'Confirmar origen',exact:true})).toBeEnabled()
   await expect(page.getByRole('button',{name:'Buscar viajes',exact:true})).toBeDisabled()
-  await expect(page.locator('.leaflet-marker-icon')).toHaveCount(0)
-  await page.getByRole('button',{name:'Confirmar origen',exact:true}).click()
   await expect(page.locator('.leaflet-marker-icon')).toHaveCount(1)
 })
 
-test('text_confirmation_to_three_legs', async ({ page }, info) => {
+test('suggestion_selection_to_three_legs', async ({ page }, info) => {
   await start(page)
   await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(0)
-  await confirm(page)
+  await choosePlaces(page)
   await plan(page)
   await stableMap(page)
   await expect(paths(page).nth(0)).toHaveAttribute('stroke-dasharray', '7 7')
@@ -105,8 +102,8 @@ test('text_confirmation_to_three_legs', async ({ page }, info) => {
   await expect(paths(page).nth(2)).toHaveAttribute('stroke-dasharray', '7 7')
   await expect(paths(page).nth(1)).toHaveAttribute('stroke', '#0f766e')
   const results = page.getByRole('region', { name: 'Resultados del viaje' })
-  await expect(results).toContainText('Camina 40 m → Buseta 120 m → Camina 40 m')
-  await expect(results.getByLabel('Caminata de entrada: 40 m; buseta: 120 m; caminata de salida: 40 m')).toBeVisible()
+  await expect(results.getByRole('list', { name: 'Tramos en orden' }).getByRole('listitem')).toHaveText([/Caminata de entrada.*40 m/, /Buseta A1.*120 m/, /Caminata de salida.*40 m/])
+  await expect(results.getByRole('list', { name: 'Tramos en orden' })).toBeVisible()
   await expect(results).toContainText('Tundama')
   await expect(results).not.toContainText(/minutos|más rápida|hora de llegada/i)
   await expect(page.locator('.leaflet-marker-icon')).toHaveCount(4)
@@ -115,6 +112,7 @@ test('text_confirmation_to_three_legs', async ({ page }, info) => {
   await page.locator('.leaflet-container').scrollIntoViewIfNeeded()
   mkdirSync(screenshots, { recursive: true })
   await page.screenshot({ path: `${screenshots}/${info.project.name}-journey.png`, fullPage: true })
+  await page.getByRole('button', { name: 'Editar búsqueda' }).click()
   await page.getByRole('combobox', { name: 'Origen', exact: true }).fill('Origen editado')
   await expect(paths(page)).toHaveCount(0)
   await expect(page.locator('.leaflet-marker-icon')).toHaveCount(1)
@@ -142,19 +140,31 @@ test('map_pick_and_interchange', async ({ page }) => {
 })
 
 test('selecting an option with a transfer draws distinct bus legs and shows both transfer stops', async ({ page }) => {
-  await page.route('**/api/v1/journeys/options', route => route.fulfill({ json: mixedOptions(journey()) }))
+  const mixed = mixedOptions(journey())
+  await page.route('**/api/v1/journeys/options', route => route.fulfill({
+    json: { ...mixed, alternatives: [...mixed.alternatives].reverse(), search_limited: true },
+  }))
   await start(page)
-  await confirm(page)
+  await choosePlaces(page)
   await page.getByRole('button', { name: 'Buscar viajes', exact: true }).click()
   const results = page.getByRole('region', { name: 'Resultados del viaje' })
-  const transfer = results.getByRole('button', { name: /Ruta A1.*Ruta A2/ })
-  const direct = results.getByRole('button', { name: 'Ruta A1 · Tundama · sentido 1', exact: true })
-  await expect(results.getByRole('listitem').first()).toContainText('0 transbordos')
+  const directList = results.getByRole('list', { name: 'Viajes directos' })
+  const transferList = results.getByRole('list', { name: 'Con transbordo' })
+  const transfer = transferList.getByRole('button', { name: /Ruta A1.*Ruta A2/ })
+  const direct = directList.getByRole('button', { name: /^Ruta A1 · [^·]+ · sentido 1$/ })
+  await expect(results.getByRole('list').first()).toHaveAccessibleName('Viajes directos')
+  await expect(transfer).toBeVisible()
+  const title = results.getByRole('heading', { name: 'Alternativas de viaje' })
+  const total = results.getByRole('status').filter({ hasText: '2 alternativas disponibles' })
+  const notice = results.getByText('La búsqueda fue limitada; puede haber otras alternativas.')
+  await expect(notice).toBeVisible()
+  const [titleBox, totalBox, noticeBox] = await Promise.all([title.boundingBox(), total.boundingBox(), notice.boundingBox()])
+  expect(noticeBox!.y).toBeGreaterThanOrEqual(Math.max(titleBox!.y + titleBox!.height, totalBox!.y + totalBox!.height))
   await expect(direct).toHaveAttribute('aria-pressed', 'true')
+  await expect(paths(page)).toHaveCount(3)
   await transfer.click()
   await expect(transfer).toHaveAttribute('aria-pressed', 'true')
-  await expect(results).toContainText('1 transbordo')
-  await expect(results).toContainText('Transbordo a pie 8 m')
+  await expect(results.getByRole('list', { name: 'Tramos en orden' }).getByRole('listitem').nth(2)).toHaveText(/Transbordo a pie.*8 m/)
   await expect(paths(page)).toHaveCount(5)
   for (const index of [0, 2, 4]) await expect(paths(page).nth(index)).toHaveAttribute('stroke-dasharray', '7 7')
   await expect(paths(page).nth(1)).not.toHaveAttribute('stroke-dasharray')
@@ -171,6 +181,7 @@ test('selecting an option with a transfer draws distinct bus legs and shows both
   await expect(dropOff).toHaveCount(0)
   await transfer.click()
   await expect(paths(page)).toHaveCount(5)
+  await page.getByRole('button', { name: 'Editar búsqueda' }).click()
   await page.getByRole('combobox', { name: 'Origen', exact: true }).fill('Origen editado')
   await expect(paths(page)).toHaveCount(0)
   await expect(pickup).toHaveCount(0)
@@ -184,7 +195,7 @@ test('geolocation_denied', async ({ page }) => {
   await expect(page.getByText('No se pudo obtener tu ubicación.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Buscar viajes', exact: true })).toBeDisabled()
   await expect(paths(page)).toHaveCount(0)
-  await confirm(page)
+  await choosePlaces(page)
   await plan(page)
 })
 
@@ -199,7 +210,7 @@ test('stale_response_no_layers', async ({ page }) => {
   const completed = new Promise<void>(resolve => { delivered = resolve })
   await page.route('**/api/v1/journeys/options', async route => { started(); await held; await route.fulfill({ json: mixedOptions(journey()) }); delivered() })
   await start(page)
-  await confirm(page)
+  await choosePlaces(page)
   await page.getByRole('button', { name: 'Buscar viajes', exact: true }).click()
   await requested
   await page.getByRole('button', { name: 'Cancelar búsqueda' }).click()
@@ -207,7 +218,7 @@ test('stale_response_no_layers', async ({ page }) => {
   await page.getByRole('combobox', { name: 'Origen', exact: true }).fill('Origen ejemplo')
   release()
   await completed
-  await expect(page.getByRole('region', { name: 'Resultados del viaje' })).toContainText('Confirma origen y destino')
+  await expect(page.getByRole('region', { name: 'Resultados del viaje' })).toContainText('Elige el origen y el destino')
   await expect(paths(page)).toHaveCount(0)
   await expect(page.locator('.leaflet-marker-icon')).toHaveCount(1)
   await stableMap(page)
@@ -216,7 +227,7 @@ test('stale_response_no_layers', async ({ page }) => {
 test('api_failure_explorer_still_works', async ({ page }) => {
   await page.route('**/api/v1/journeys/options', route => route.fulfill({ status: 503, json: { message: 'secret key private address' } }))
   await start(page)
-  await confirm(page)
+  await choosePlaces(page)
   await page.getByRole('button', { name: 'Buscar viajes', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Resultados del viaje' })).toContainText('Proveedor no disponible')
   await expect(page.locator('body')).not.toContainText('secret key')
@@ -235,13 +246,14 @@ test('unknown_access_gaps_not_drawn_as_walk', async ({ page }) => {
     return route.fulfill({ json: directOptions(result) })
   })
   await start(page)
-  await confirm(page)
+  await choosePlaces(page)
   await plan(page)
   await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(3)
   const results = page.getByRole('region', { name: 'Resultados del viaje' })
   await expect(results).toContainText('8.8 m')
-  await expect(results).toContainText('Abordaje sugerido: latitud 5.826300, longitud -73.034000')
-  await expect(results).toContainText('Descenso sugerido: latitud 5.826700, longitud -73.034000')
+  await expect(results).not.toContainText(/latitud|longitud/i)
+  await expect(page.getByRole('button', { name: 'Abordaje sugerido', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Descenso sugerido', exact: true })).toBeVisible()
   await expect(page.locator('.leaflet-marker-icon')).toHaveCount(4)
   await expect(results).toContainText('acceso y parada sin confirmar')
   await expect(results).toContainText('no representa una caminata comprobada')
@@ -255,7 +267,7 @@ test('unknown_access_gaps_not_drawn_as_walk', async ({ page }) => {
 
 test('keyboard_journey_and_catalog', async ({ page }) => {
   await start(page)
-  await confirm(page)
+  await choosePlaces(page)
   const pick = page.getByRole('button', { name: 'Elegir origen en el mapa', exact: true })
   await pick.focus()
   await pick.press('Enter')
@@ -264,7 +276,7 @@ test('keyboard_journey_and_catalog', async ({ page }) => {
   await page.getByRole('button', { name: 'Confirmar centro del mapa como origen' }).focus()
   await page.getByRole('button', { name: 'Confirmar centro del mapa como origen' }).press('Enter')
   await plan(page)
-  const alternative = page.getByRole('button', { name: 'Ruta A1 · Tundama · sentido 1' })
+  const alternative = page.getByRole('button', { name: /^Ruta A1 · [^·]+ · sentido 1$/ })
   await alternative.focus()
   await alternative.press('Enter')
   await expect(alternative).toHaveAttribute('aria-pressed', 'true')
@@ -277,4 +289,58 @@ test('keyboard_journey_and_catalog', async ({ page }) => {
   await page.getByRole('combobox', { name: 'Sentido del recorrido' }).press('Enter')
   await expect(page.getByRole('combobox', { name: 'Sentido del recorrido' })).toHaveValue('A3-2')
   await stableMap(page)
+})
+
+test('keeps search editable until alternatives exist and reopens it with both places', async ({ page }) => {
+  await page.route('**/api/v1/journeys/options', route => route.fulfill({ json: {
+    ...directOptions(journey()), outcome: 'no_journey', alternatives: [],
+  } }))
+  await start(page)
+  await choosePlaces(page)
+  await page.getByRole('button', { name: 'Buscar viajes' }).click()
+  await expect(page.getByText(/No se encontró un viaje/)).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Origen', exact: true })).toBeVisible()
+
+  await page.route('**/api/v1/journeys/options', route => route.fulfill({ json: mixedOptions(journey()) }))
+  await page.getByRole('button', { name: 'Buscar viajes' }).click()
+  await expect(page.getByRole('combobox', { name: 'Origen', exact: true })).toBeHidden()
+  await page.getByRole('button', { name: 'Editar búsqueda' }).click()
+  await expect(page.getByRole('combobox', { name: 'Origen', exact: true })).toHaveValue('Origen ejemplo')
+  await expect(page.getByRole('combobox', { name: 'Destino', exact: true })).toHaveValue('Destino ejemplo')
+  await expect(paths(page)).toHaveCount(3)
+  await stableMap(page)
+})
+test('shows a compact journey with themed Leaflet controls at narrow widths', async ({ page }, info) => {
+  const mobile = info.project.name === 'mobile'
+  await page.emulateMedia({ colorScheme: mobile ? 'dark' : 'light' })
+  await page.route('**/api/v1/journeys/options', route => route.fulfill({ json: mixedOptions(journey()) }))
+  await page.goto('./')
+  await expect(page.getByRole('button', { name: 'Planear viaje' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', mobile ? 'dark' : 'light')
+  if (mobile) {
+    await page.setViewportSize({ width: 320, height: 844 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+    await page.setViewportSize({ width: 390, height: 844 })
+  }
+  await choosePlaces(page)
+  await page.getByRole('button', { name: 'Buscar viajes' }).click()
+  const results = page.getByRole('region', { name: 'Resultados del viaje' })
+  await expect(results).toContainText('80 m a pie')
+  await expect(results).toContainText('62 m a pie')
+  await results.getByRole('button', { name: /Ruta A1.*Ruta A2/ }).click()
+  await expect(paths(page)).toHaveCount(5)
+  await expect(paths(page).nth(1)).toHaveCSS('stroke', mobile ? 'rgb(215, 233, 255)' : 'rgb(32, 69, 137)')
+  await expect(page.locator('.leaflet-control-zoom-out')).toHaveCSS('background-color', mobile ? 'rgb(20, 30, 47)' : 'rgb(255, 255, 255)')
+  if (mobile) {
+    await expect(page.locator('.leaflet-container')).toBeInViewport()
+    await page.getByRole('link', { name: 'Ver alternativas' }).click()
+    await expect(results.getByRole('button', { name: /Ruta A1.*Ruta A2/ })).toBeInViewport()
+    await page.setViewportSize({ width: 320, height: 844 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+    await page.setViewportSize({ width: 390, height: 844 })
+  }
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await expect(page.locator('.leaflet-tile-loaded').first()).toBeVisible()
+  mkdirSync(screenshots, { recursive: true })
+  await page.screenshot({ path: `${screenshots}/refresh-${mobile ? 'mobile-dark' : 'desktop-light'}.png`, fullPage: true })
 })
