@@ -6,7 +6,7 @@ const operatorNames = {
 
 type RouteOperator = { route_code: string; operator: string | null }
 
-export function operatorFamily({ route_code }: RouteOperator) {
+export function operatorFamily({ route_code }: Pick<RouteOperator, 'route_code'>) {
   const family = route_code.charAt(0)
   return /^[ABC]\d+$/.test(route_code) ? family as keyof typeof operatorNames : undefined
 }

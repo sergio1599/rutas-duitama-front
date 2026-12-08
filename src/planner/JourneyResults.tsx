@@ -1,12 +1,12 @@
 import { useId } from 'react'
 import { operatorFamily, operatorName } from '../data/routeOperators'
 import { optionJourney } from './types'
-import type { BusSection, JourneyOption, SuggestedPoint } from './types'
+import type { BusSection, JourneyOption } from './types'
 import type { Planner } from './usePlanner'
 import styles from './Planner.module.css'
 
 const outcomes = {
-  no_journey: 'No se encontró un viaje para estos puntos. Prueba ajustarlos sobre una calle en el mapa o cambiar el límite de caminata.',
+  no_journey: 'No se encontró un viaje para estos puntos. Prueba ajustarlos sobre una calle en el mapa.',
   outside_coverage: 'Los puntos están fuera de la cobertura del catálogo.',
   points_too_close: 'Los puntos están demasiado cerca para buscar un viaje en buseta.',
   ready: '',
@@ -20,16 +20,15 @@ function distance(meters: number) {
   return meters >= 1000 ? `${(meters / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(meters)} m`
 }
 
-function StopDetails({ label, stop }: { label: string; stop: SuggestedPoint }) {
-  const { lat, lon } = stop.position.point
-  return <p>{label}: latitud {lat.toFixed(6)}, longitud {lon.toFixed(6)}.</p>
+function StopDetails({ label }: { label: string }) {
+  return <p>{label}: consulta el punto señalado en el mapa.</p>
 }
 
 function SectionDetails({ section }: { section: BusSection }) {
   return <div>
     <p><strong>{routeLabel(section)}</strong></p>
-    <StopDetails label="Abordaje sugerido" stop={section.boarding} />
-    <StopDetails label="Descenso sugerido" stop={section.alighting} />
+    <StopDetails label="Abordaje sugerido" />
+    <StopDetails label="Descenso sugerido" />
     <p>Abordaje y descenso sugeridos; acceso y parada sin confirmar. Separación respecto al trazado: {section.boarding.gap_m.toFixed(1)} m / {section.alighting.gap_m.toFixed(1)} m.</p>
   </div>
 }
@@ -111,7 +110,7 @@ export function JourneyResults({ planner, onSelect }: { planner: Planner; onSele
               {journey.legs.map((leg, index) => {
                 const route = leg.kind === 'bus' ? sections[index === 3 ? 1 : 0] : null
                 const label = route ? `Buseta ${route.route_code}` : index === 0 ? 'Caminata de entrada' : index === 2 && option.kind === 'transfer' ? 'Transbordo a pie' : 'Caminata de salida'
-                return <li key={index} data-leg={leg.kind === 'walk' ? 'walk' : index === 1 ? 'bus-one' : 'bus-two'}>
+                return <li key={index} data-operator-family={route ? operatorFamily(route) : undefined} data-leg={leg.kind === 'walk' ? 'walk' : index === 1 ? 'bus-one' : 'bus-two'}>
                   <span>{label}{route && <small>{operatorName(route)} · sentido {route.direction}</small>}</span>
                   <strong>{distance(leg.distance_m)}</strong>
                 </li>

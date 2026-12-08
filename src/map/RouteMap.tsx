@@ -1,3 +1,4 @@
+import { operatorFamily } from '../data/routeOperators'
 import { Button } from '@radix-ui/themes'
 import { useMemo, useState } from 'react'
 import type { ReactElement } from 'react'
@@ -16,6 +17,9 @@ export function RouteMap({ route, plannerOverlay, onPick = () => {}, basemap, ap
   const [fitRequest, setFitRequest] = useState(0)
   const isPlanner = plannerOverlay !== undefined
   const alternative = plannerOverlay?.alternative
+  const firstBus = alternative && ('first' in alternative ? alternative.first : alternative)
+  const secondBus = alternative && 'second' in alternative ? alternative.second : null
+  const family = route && operatorFamily({ route_code: route.id.split('-')[0] })
   const positions = useMemo(() => isPlanner
     ? alternative?.legs.flatMap(leg => leg.geometry.coordinates.map(([lon, lat]): [number, number] => [lat, lon])) ?? null
     : route?.positions.map(([lat, lng]): [number, number] => [lat, lng]) ?? null, [route, alternative, isPlanner])
@@ -26,8 +30,8 @@ export function RouteMap({ route, plannerOverlay, onPick = () => {}, basemap, ap
         {plannerOverlay?.picking ? 'Toca el mapa o muévelo con las flechas y confirma su centro.'
           : alternative ? <div className={styles.legend} aria-label="Leyenda del viaje">
             <span data-leg="walk">A pie</span>
-            <span>Buseta {'first' in alternative ? alternative.first.route_code : alternative.route_code}</span>
-            {'second' in alternative && <span data-leg="bus-two">Buseta {alternative.second.route_code}</span>}
+            {firstBus && <span data-operator-family={operatorFamily(firstBus)}>Buseta {firstBus.route_code}</span>}
+            {secondBus && <span data-leg="bus-two" data-operator-family={operatorFamily(secondBus)}>Buseta {secondBus.route_code}</span>}
           </div>
           : isPlanner ? <span className={styles.mapLocation}>Boyacá, Colombia</span> : route ? `${route.from} → ${route.to}` : 'Sin recorrido para mostrar.'}
       </div>
@@ -35,13 +39,13 @@ export function RouteMap({ route, plannerOverlay, onPick = () => {}, basemap, ap
         {alternative && <a className={styles.resultsLink} href="#alternativas">Ver alternativas</a>}
         {(alternative || !isPlanner) && <Button className={styles.fit} size="2" variant="soft" type="button" disabled={!positions} onClick={() => setFitRequest(value => value + 1)}>
           <span className={styles.fitMark} aria-hidden="true" />
-          {isPlanner ? 'Ver viaje completo' : 'Ver recorrido completo'}
+          {isPlanner ? 'Ver viaje completo' : 'Recentrar recorrido'}
         </Button>}
       </div>
     </div>
     <MapContainer center={[5.825, -73.035]} zoom={13} className={styles.map} scrollWheelZoom={false}>
       <TileLayerStatus key={`${appearance}:${basemap.url}`} basemap={basemap} />
-      {!plannerOverlay && positions && <Polyline className="historical-line" positions={positions} pathOptions={{ weight: 5, opacity: 1 }} />}
+      {!plannerOverlay && positions && <Polyline className={family ? `historical-line operator-line-${family}` : 'historical-line'} positions={positions} pathOptions={{ weight: 5, opacity: 1 }} />}
       {plannerOverlay && <PlannerLayers overlay={plannerOverlay} onPick={onPick} />}
       {plannerOverlay?.picking && <MapPickControl picking={plannerOverlay.picking} onPick={onPick} />}
       <MapEffects positions={positions} fitRequest={fitRequest} />

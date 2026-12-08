@@ -41,7 +41,6 @@ export function RouteDetails({ entry, route: loadedRoute }: { entry: CatalogEntr
           </ul>
         </section>
       )}
-      {loadedRoute?.sourceRef && <a href={loadedRoute.sourceRef}>Ver evidencia del recorrido {entry.id}</a>}
     </section>
   )
 }

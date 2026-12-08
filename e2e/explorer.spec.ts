@@ -131,7 +131,7 @@ test('both directions, persistent map, keyboard fit, resize and subdirectory ass
   await page.mouse.move(area!.x + 280, area!.y + 180, { steps: 12 })
   await page.mouse.up()
   await expect.poll(relativePosition).not.toEqual(beforePan)
-  const fit = page.getByRole('button', { name: 'Ver recorrido completo' })
+  const fit = page.getByRole('button', { name: 'Recentrar recorrido' })
   await fit.focus()
   await fit.press('Enter')
   await expect(fit).toBeFocused()
@@ -227,7 +227,7 @@ test('catalog-defined non-A3 candidate, native route keyboard and pending metada
   await expect(detail).toContainText('No se pudo leer el archivo de origen')
   await expect(detail).toContainText('future reason')
   await expect(detail).not.toContainText('1970')
-  await expect(page.getByRole('button', { name: 'Ver recorrido completo' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Recentrar recorrido' })).toBeDisabled()
   expect(geometryRequests.map(url => new URL(url).pathname)).toEqual(['/piloto/data/catalog/A3-1-candidate.geojson', '/piloto/data/catalog/A12-1-candidate.geojson'])
   expect(await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)).toBe(original)
 })
@@ -261,7 +261,7 @@ test('a candidate selected before pending cannot restore its line when the respo
   await responseDelivered
   await expect(page.getByRole('region', { name: 'Detalle del recorrido' })).toContainText('A1-1')
   await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Ver recorrido completo' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Recentrar recorrido' })).toBeDisabled()
   expect(await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)).toBe(original)
 })
 

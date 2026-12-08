@@ -50,7 +50,6 @@ try {
     await page.evaluate(point => Object.defineProperty(navigator, 'geolocation', {configurable: true, value: {getCurrentPosition: callback => callback({coords: {latitude: point[1], longitude: point[0]}})}}), destination)
     await page.getByRole('button', {name: 'Usar mi ubicación como origen', exact: true}).click()
     await page.getByRole('button', {name: 'Intercambiar origen y destino', exact: true}).click()
-    await page.getByLabel('Caminata máxima por extremo').selectOption('300')
   }
   const pending = page.waitForResponse(response => response.url().endsWith('/journeys/options'), {timeout: 35000})
   const start = performance.now()

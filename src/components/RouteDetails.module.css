@@ -70,5 +70,3 @@
 .documents p { margin-bottom: .25rem; font-size: .875rem; }
 .documents time { font-weight: 650; }
 .documents a { font-size: .875rem; font-weight: 600; line-height: 1.45; }
-
-.panel > a { display: inline-flex; align-items: center; min-block-size: 2.75rem; margin-top: .375rem; font-size: .875rem; font-weight: 650; }

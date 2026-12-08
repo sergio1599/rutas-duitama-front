@@ -55,14 +55,14 @@ it('keeps one map, swaps coordinates and removes its line on loading or invalid 
   rerender(<RouteViewport route={null} />)
   expect(map).toBe(original)
   expect(lines()).toHaveLength(0)
-  expect(screen.getByRole('button', { name: 'Ver recorrido completo' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Recentrar recorrido' })).toBeDisabled()
 })
 
 it('fits the route again, reacts to resizing and disconnects its observer', () => {
   const { unmount } = render(<RouteViewport route={route} />)
   expect(map).toBeDefined()
   act(() => map!.setView([0, 0], 3))
-  fireEvent.click(screen.getByRole('button', { name: 'Ver recorrido completo' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Recentrar recorrido' }))
   expect(map!.getBounds().contains([5.84, -73.04])).toBe(true)
   expect(map!.getBounds().contains([5.81, -73.02])).toBe(true)
   const invalidate = vi.spyOn(map!, 'invalidateSize')

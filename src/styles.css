@@ -121,3 +121,11 @@ button:disabled { cursor: default; }
 .leaflet-overlay-pane .walk-line { stroke: var(--route-walk); }
 .leaflet-overlay-pane .historical-line,
 .leaflet-overlay-pane .planner-leg { filter: drop-shadow(0 0 1px var(--route-halo)); }
+
+:is([data-operator-family=A], .operator-line-A) { --operator-line: #204589; }
+:is([data-operator-family=B], .operator-line-B) { --operator-line: #2865ce; }
+:is([data-operator-family=C], .operator-line-C) { --operator-line: #a56f08; }
+:root[data-theme=dark] :is([data-operator-family=A], .operator-line-A) { --operator-line: #d7e9ff; }
+:root[data-theme=dark] :is([data-operator-family=B], .operator-line-B) { --operator-line: #6599ff; }
+:root[data-theme=dark] :is([data-operator-family=C], .operator-line-C) { --operator-line: #f5cf53; }
+.leaflet-overlay-pane :is(.operator-line-A, .operator-line-B, .operator-line-C) { stroke: var(--operator-line); }

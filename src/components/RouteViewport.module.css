@@ -10,9 +10,9 @@
 .resultsLink { display: none; font-size: .8125rem; font-weight: 650; }
 .legend { display: flex; flex-wrap: wrap; gap: .25rem .5rem; }
 .legend span { display: inline-flex; align-items: center; gap: .35rem; padding: .125rem .45rem; border-radius: .35rem; background: var(--surface-alt); color: var(--ink); }
-.legend span::before { content: ""; width: .85rem; border-top: 3px solid var(--route-one); }
+.legend span::before { content: ""; width: .85rem; border-top: 3px solid var(--operator-line, var(--route-one)); }
 .legend span[data-leg=walk]::before { border-top: 2px dashed var(--route-walk); }
-.legend span[data-leg=bus-two]::before { border-color: var(--route-two); }
+.legend span[data-leg=bus-two]::before { border-color: var(--operator-line, var(--route-two)); }
 .map:global(.leaflet-container) { width: 100%; height: clamp(16rem, 43svh, 24rem); background: var(--map-ground); font-family: inherit; }
 .map :global(.leaflet-bar) { border: 1px solid var(--control-border); border-radius: var(--radius-control); overflow: hidden; box-shadow: var(--shadow); }
 .map :global(.leaflet-bar a) { width: 2.75rem; height: 2.75rem; line-height: 2.75rem; }

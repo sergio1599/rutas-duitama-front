@@ -179,7 +179,6 @@ export default function App(): ReactElement {
                   <div><dt>Origen</dt><dd>{planner.state.origin.chosen?.label}</dd></div>
                   <div><dt>Destino</dt><dd>{planner.state.destination.chosen?.label}</dd></div>
                 </dl>
-                <p className={styles.summaryLimit}>Hasta {planner.state.maxWalk} m a pie por extremo</p>
               </section>
             ) : <JourneyForm planner={planner} picking={picking} onPick={endpoint => {
               if (!endpoint) {

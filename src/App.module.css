@@ -296,7 +296,6 @@
 .summaryPlaces > div + div::before { background: var(--accent); }
 .summaryPlaces dt { color: var(--muted); font-size: .8125rem; }
 .summaryPlaces dd { margin: 0; font-weight: 650; font-size: .9rem; overflow-wrap: anywhere; }
-.summaryLimit { margin: .75rem 0 0; font-size: .8125rem; color: var(--muted); }
 
 .footer {
   border-top: 1px solid var(--border);

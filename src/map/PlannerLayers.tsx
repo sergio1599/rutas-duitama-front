@@ -1,3 +1,4 @@
+import { operatorFamily } from '../data/routeOperators'
 import { divIcon } from 'leaflet'
 import { Marker, Polyline, Tooltip, useMapEvents } from 'react-leaflet'
 import type { Alternative, Endpoint, Point, TransferAlternative } from '../planner/types'
@@ -58,14 +59,16 @@ export function PlannerLayers({ overlay, onPick }: { overlay: PlannerOverlay; on
     })}
     {alternative && mapJourney?.stops.map(({ icon, point, label }) =>
       <Marker key={`${alternative.id}-${label}`} position={[point.lat, point.lon]} icon={icon} title={label} alt={label} zIndexOffset={1000}>
-        <Tooltip>{label} · {point.lat.toFixed(6)}, {point.lon.toFixed(6)}</Tooltip>
+        <Tooltip>{label}</Tooltip>
       </Marker>)}
     {alternative?.legs.map((leg, index) => {
+      const bus = index === 3 && 'second' in alternative ? alternative.second : 'first' in alternative ? alternative.first : alternative
+      const family = leg.kind === 'bus' && operatorFamily(bus)
       const pathOptions = leg.kind === 'walk'
         ? { color: '#6d28d9', weight: 4, dashArray: '7 7' }
         : { color: index === 1 ? '#0f766e' : '#a23224', weight: 6 }
       return <Polyline key={`${alternative.id}-${index}`}
-        className={`planner-leg planner-leg-${index} ${leg.kind === 'walk' ? 'walk-line' : index === 1 ? 'bus-one-line' : 'bus-two-line'}`}
+        className={`planner-leg planner-leg-${index} ${leg.kind === 'walk' ? 'walk-line' : index === 1 ? 'bus-one-line' : 'bus-two-line'}${family ? ` operator-line-${family}` : ''}`}
         positions={leg.geometry.coordinates.map(([lon, lat]) => [lat, lon])}
         pathOptions={{ ...pathOptions, opacity: 1 }}>
         <Tooltip>{mapJourney?.labels[index]} · {Math.round(leg.distance_m)} m</Tooltip>

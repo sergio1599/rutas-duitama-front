@@ -24,8 +24,6 @@ it('communicates operator, uncertainty and three distances without promising acc
   expect(screen.getByRole('button', { name: 'Ruta X1 · Sin documentar · sentido 1' })).toBeVisible()
   expect(screen.getByRole('region')).toHaveTextContent('no representa una caminata comprobada')
   expect(screen.getByRole('region')).toHaveTextContent('9.0 m')
-  expect(screen.getByRole('region')).toHaveTextContent(`Abordaje sugerido: latitud ${alternative.boarding.position.point.lat.toFixed(6)}, longitud ${alternative.boarding.position.point.lon.toFixed(6)}`)
-  expect(screen.getByRole('region')).toHaveTextContent(`Descenso sugerido: latitud ${alternative.alighting.position.point.lat.toFixed(6)}, longitud ${alternative.alighting.position.point.lon.toFixed(6)}`)
   expect(screen.getByRole('region')).toHaveTextContent('La búsqueda fue limitada')
   expect(screen.getByRole('region')).toHaveTextContent('no pudo comprobar todas las caminatas')
   expect(screen.getByRole('region')).not.toHaveTextContent(/minutos|más rápida|hora de llegada/i)

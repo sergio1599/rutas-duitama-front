@@ -55,6 +55,5 @@ export function PlaceInput({ planner, endpoint, picking, onPick, extraAction, ex
    {extraAction}
   </div>}
   {extraStatus !== undefined && <p className={styles.fieldMessage} role="status">{extraStatus}</p>}
-  {s.chosen && <details className={styles.coordinates}><summary>Coordenadas de {label.toLowerCase()}</summary><p>Latitud {s.chosen.point.lat.toFixed(6)}, longitud {s.chosen.point.lon.toFixed(6)}</p></details>}
  </div>
 }

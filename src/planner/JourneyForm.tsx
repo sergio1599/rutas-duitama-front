@@ -5,8 +5,6 @@ import type { Planner } from './usePlanner'
 import { PlaceInput } from './PlaceInput'
 import styles from './Planner.module.css'
 
-const walkLimits = [300, 500, 800] as const
-
 type Props = {
   planner: Planner
   picking?: Endpoint | null
@@ -16,7 +14,7 @@ type Props = {
 export function JourneyForm({ planner, picking, onPick }: Props) {
   const [locationMessage, setLocationMessage] = useState('')
   const locationGeneration = useRef(0)
-  const { origin, destination, maxWalk, status } = planner.state
+  const { origin, destination, status } = planner.state
 
   useEffect(() => {
     locationGeneration.current++
@@ -64,13 +62,6 @@ export function JourneyForm({ planner, picking, onPick }: Props) {
         <PlaceInput planner={planner} endpoint="destination" onPick={onPick} picking={picking} />
       </div>
       {picking && <Button type="button" variant="outline" className={styles.cancelPick} onClick={() => onPick?.(null)}>Cancelar selección en mapa</Button>}
-      <div className={styles.preference}>
-        <label htmlFor="max-walk">Caminata máxima por extremo</label>
-        <select id="max-walk" value={maxWalk} onChange={event => {
-          const next = walkLimits.find(limit => limit === Number(event.target.value))
-          if (next) planner.setMaxWalk(next)
-        }}>{walkLimits.map(limit => <option key={limit} value={limit}>{limit} m</option>)}</select>
-      </div>
       <div className={styles.formActions}>
         <Button type="button" className={styles.searchButton} disabled={!origin.chosen || !destination.chosen || status === 'loading'} onClick={() => void planner.plan()}>
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">

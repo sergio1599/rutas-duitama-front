@@ -149,7 +149,7 @@ describe('historical catalog', () => {
     expect(within(details).getByText('A3-1')).toHaveAttribute('data-operator-family', 'A')
     expect(details).toHaveTextContent(/Fecha del registro histórico.*2016/)
     expect(details).not.toHaveTextContent(/Archivo de origen|SHA256|Estado actual|Licencia de los datos/)
-    expect(within(details).getByRole('link', { name: /Ver evidencia/ })).toHaveAttribute('href', expect.stringContaining('https://'))
+    expect(within(details).queryByRole('link', { name: /Ver evidencia/ })).not.toBeInTheDocument()
     expect(within(details).queryByRole('link', { name: 'ODbL' })).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Mapa del recorrido histórico' })).toHaveTextContent('A3-1')
     fireEvent.change(screen.getByRole('combobox', { name: 'Sentido del recorrido' }), { target: { value: 'A3-2' } })
