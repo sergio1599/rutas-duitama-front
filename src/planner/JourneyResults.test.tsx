@@ -15,6 +15,9 @@ it('communicates operator, uncertainty and three distances without promising acc
   const select = vi.fn()
   const planner = { state: { ...initialPlannerState(), status: 'ready', result, selectedId: alternative.id }, select } as unknown as Planner
   render(<JourneyResults planner={planner} />)
+  expect(screen.getByRole('status')).toHaveTextContent('1 alternativa disponible')
+  expect(screen.getByRole('list', { name: 'Viajes directos' })).toBeVisible()
+  expect(screen.queryByRole('list', { name: 'Con transbordo' })).not.toBeInTheDocument()
   const details = screen.getByText('Detalles de abordaje y descenso').closest('details')
   expect(details).not.toHaveAttribute('open')
   expect(details).toHaveTextContent('Abordaje sugerido')
@@ -28,6 +31,28 @@ it('communicates operator, uncertainty and three distances without promising acc
   expect(screen.getByRole('region')).not.toHaveTextContent(/minutos|más rápida|hora de llegada/i)
   fireEvent.click(screen.getByRole('button', { name: 'Ruta X1 · Sin documentar · sentido 1' }))
   expect(select).toHaveBeenCalledWith('A1-1:0:120')
+})
+
+it('groups direct journeys before transfers and preserves the order within each group', () => {
+  const { alternatives: [direct, transfer], ...response } = mixedOptions()
+  const secondDirect = { ...direct, journey: { ...direct.journey, id: 'fixture-direct-two', route_code: 'B3' } }
+  const secondTransfer = { ...transfer, id: 'fixture-transfer-two', second: { ...transfer.second, route_code: 'C3' } }
+  const result = { ...response, alternatives: [transfer, secondDirect, secondTransfer, direct] }
+  const planner = { state: { ...initialPlannerState(), status: 'ready', result, selectedId: secondTransfer.id }, select: vi.fn() } as unknown as Planner
+  render(<JourneyResults planner={planner} />)
+
+  expect(screen.getByRole('status')).toHaveTextContent('4 alternativas disponibles')
+  const directList = screen.getByRole('list', { name: 'Viajes directos' })
+  const transferList = screen.getByRole('list', { name: 'Con transbordo' })
+  expect(screen.getAllByRole('list').slice(0, 2)).toEqual([directList, transferList])
+  expect(within(directList).getAllByRole('button').map(button => button.getAttribute('aria-label'))).toEqual([
+    'Ruta B3 · Héroes LTDA · sentido 1',
+    'Ruta A1 · Trans Tundama S.A. · sentido 1',
+  ])
+  expect(within(transferList).getAllByRole('button').map(button => button.getAttribute('aria-label'))).toEqual([
+    'Ruta A1 · Trans Tundama S.A. · sentido 1 → Ruta A2 · Trans Tundama S.A. · sentido 2',
+    'Ruta A1 · Trans Tundama S.A. · sentido 1 → Ruta C3 · Tures SAS · sentido 2',
+  ])
 })
 
 it('displays a distinct operator accent for each transfer route and uses canonical names in the details', () => {

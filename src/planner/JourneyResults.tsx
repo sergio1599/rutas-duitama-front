@@ -1,5 +1,6 @@
+import { useId } from 'react'
 import { optionJourney } from './types'
-import type { BusSection, SuggestedPoint } from './types'
+import type { BusSection, JourneyOption, SuggestedPoint } from './types'
 import type { Planner } from './usePlanner'
 import styles from './Planner.module.css'
 
@@ -48,46 +49,71 @@ function SectionDetails({ section }: { section: BusSection }) {
   </div>
 }
 
+function JourneyCard({ option, selected, select, onSelect }: {
+  option: JourneyOption
+  selected: boolean
+  select: Planner['select']
+  onSelect?: () => void
+}) {
+  const walkId = useId()
+  const journey = optionJourney(option)
+  const sections = option.kind === 'transfer' ? [option.first, option.second] : [option.journey]
+  const walkTotal = journey.legs.reduce((total, leg) => total + (leg.kind === 'walk' ? leg.distance_m : 0), 0)
+
+  return <li>
+    <button type="button" className={styles.alternative} data-operator-family={option.kind === 'direct' ? operatorFamily(option.journey) : undefined}
+      aria-label={sections.map(routeLabel).join(' → ')} aria-pressed={selected} aria-describedby={walkId} onClick={event => {
+        select(journey.id)
+        if (event.detail > 0) onSelect?.()
+      }}>
+      <span className={styles.cardRoutes}>
+        {sections.map(section => <span className={styles.cardRoute} key={section.pattern_id}>
+          <span className={styles.routePill} data-operator-family={operatorFamily(section)}>{section.route_code}</span>
+          <span className={styles.operatorName}>{operatorName(section)}</span>
+        </span>)}
+      </span>
+      <span className={styles.cardMeta}>
+        {selected && <span className={styles.activeHint} aria-hidden="true">En el mapa</span>}
+        <span className={styles.walkTotal} id={walkId}>{distance(walkTotal)} a pie</span>
+      </span>
+    </button>
+  </li>
+}
+
 export function JourneyResults({ planner, onSelect }: { planner: Planner; onSelect?: () => void }) {
   const { state } = planner
+  const groupId = useId()
   const message = state.status === 'loading' ? 'Buscando viajes…'
     : state.status === 'error' ? state.message
     : state.status === 'ready' ? outcomes[state.result.outcome]
     : 'Elige el origen y el destino para buscar.'
   const options = state.status === 'ready' ? state.result.alternatives : []
+  const groups = [
+    { kind: 'direct', label: 'Viajes directos', options: options.filter(option => option.kind === 'direct') },
+    { kind: 'transfer', label: 'Con transbordo', options: options.filter(option => option.kind === 'transfer') },
+  ].filter(group => group.options.length > 0)
 
-  return <section className={styles.results} aria-label="Resultados del viaje" data-has-options={options.length > 0}>
-    <p className={styles.fieldMessage} role="status" aria-live="polite">{message || (options.length > 0 ? `${options.length} ${options.length === 1 ? 'alternativa disponible' : 'alternativas disponibles'}` : '')}</p>
+  return <section className={styles.results} aria-label="Resultados del viaje">
+    <div className={styles.resultsHeader}>
+      {options.length > 0 && <h2>Alternativas de viaje</h2>}
+      <p className={styles.fieldMessage} role="status" aria-live="polite">{message || (options.length > 0 ? `${options.length} ${options.length === 1 ? 'alternativa disponible' : 'alternativas disponibles'}` : '')}</p>
+    </div>
     {state.status === 'ready' && <>
-      {state.result.search_limited && <p className={styles.searchNotice}>La búsqueda fue limitada; puede haber otras alternativas.</p>}
-      {state.result.provider_incomplete && <p className={styles.searchNotice}>El proveedor no pudo comprobar todas las caminatas.</p>}
-      {options.length > 0 && <>
-        <h2>Alternativas de viaje</h2>
-        <ul className={styles.alternatives}>
-          {options.map((option, index) => {
-            const journey = optionJourney(option)
-            const sections = option.kind === 'transfer' ? [option.first, option.second] : [option.journey]
-            const selected = state.selectedId === journey.id
-            const walkTotal = journey.legs.reduce((total, leg) => total + (leg.kind === 'walk' ? leg.distance_m : 0), 0)
-            const summaryId = `alternative-summary-${index}`
-            return <li key={journey.id} data-option-kind={option.kind}>
-              <button type="button" className={styles.alternative} data-operator-family={option.kind === 'direct' ? operatorFamily(option.journey) : undefined} aria-label={sections.map(routeLabel).join(' → ')} aria-pressed={selected} aria-describedby={`${summaryId} ${summaryId}-walk`} onClick={event => {
-                planner.select(journey.id)
-                if (event.detail > 0) onSelect?.()
-              }}>
-                <span className={styles.cardRoutes}>
-                  {sections.map(section => <span className={styles.cardRoute} key={section.pattern_id}>
-                    <span className={styles.routePill} data-operator-family={operatorFamily(section)}>{section.route_code}</span>
-                    <span className={styles.operatorName}>{operatorName(section)}</span>
-                  </span>)}
-                </span>
-                {selected && <span className={styles.activeHint} aria-hidden="true">En el mapa</span>}
-                <span className={styles.tripType} id={summaryId}>{option.kind === 'transfer' ? '1 transbordo' : 'Directo · 0 transbordos'}</span>
-                <span className={styles.walkTotal} id={`${summaryId}-walk`}>{distance(walkTotal)} a pie</span>
-              </button>
-            </li>
-          })}
+      {(state.result.search_limited || state.result.provider_incomplete) && <div className={styles.searchNotice}>
+        {state.result.search_limited && <p>La búsqueda fue limitada; puede haber otras alternativas.</p>}
+        {state.result.provider_incomplete && <p>El proveedor no pudo comprobar todas las caminatas.</p>}
+      </div>}
+      {groups.map(group => <div className={styles.alternativeGroup} key={group.kind}>
+        <div className={styles.groupHeader}>
+          <h3 id={`${groupId}-${group.kind}`}>{group.label}</h3>
+          <span className={styles.groupCount} aria-hidden="true">{group.options.length}</span>
+        </div>
+        <ul className={styles.alternatives} role="list" aria-labelledby={`${groupId}-${group.kind}`}>
+          {group.options.map(option => <JourneyCard key={optionJourney(option).id} option={option}
+            selected={state.selectedId === optionJourney(option).id} select={planner.select} onSelect={onSelect} />)}
         </ul>
+      </div>)}
+      {options.length > 0 && <>
         {options.filter(option => optionJourney(option).id === state.selectedId).map(option => {
           const journey = optionJourney(option)
           const sections = option.kind === 'transfer' ? [option.first, option.second] : [option.journey]

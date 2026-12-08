@@ -25,11 +25,12 @@ it('opens the planner before entering the catalog', () => {
 it('persists an explicit color theme when the app is reopened', () => {
   controlledHttp()
   const first = render(<App />)
-  fireEvent.change(screen.getByLabelText('Tema'), { target: { value: 'dark' } })
+  const selector = within(screen.getByRole('group', { name: 'Tema' }))
+  fireEvent.click(selector.getByRole('radio', { name: 'Oscuro' }))
   expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
   first.unmount()
   render(<App />)
-  expect(screen.getByLabelText('Tema')).toHaveValue('dark')
+  expect(screen.getByRole('radio', { name: 'Oscuro' })).toBeChecked()
   expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
 })
 
@@ -38,12 +39,17 @@ it('responds to live system theme changes while Sistema is chosen', () => {
   const media = Object.assign(new EventTarget(), { matches: false })
   vi.stubGlobal('matchMedia', () => media)
   render(<App />)
-  expect(screen.getByLabelText('Tema')).toHaveValue('system')
+  const selector = within(screen.getByRole('group', { name: 'Tema' }))
+  expect(selector.getByRole('radio', { name: 'Sistema' })).toBeChecked()
   expect(document.documentElement).toHaveAttribute('data-theme', 'light')
   act(() => {
     media.matches = true
     media.dispatchEvent(new Event('change'))
   })
+  expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
+  fireEvent.click(selector.getByRole('radio', { name: 'Claro' }))
+  expect(document.documentElement).toHaveAttribute('data-theme', 'light')
+  fireEvent.click(selector.getByRole('radio', { name: 'Sistema' }))
   expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
 })
 

@@ -15,6 +15,24 @@ import { JourneyResults } from './planner/JourneyResults'
 import { optionJourney } from './planner/types'
 import type { Endpoint } from './planner/types'
 
+const themeOptions: { value: ThemePreference; label: string; icon: ReactElement }[] = [
+  {
+    value: 'system',
+    label: 'Sistema',
+    icon: <><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M12 17v4m-4 0h8" /></>,
+  },
+  {
+    value: 'light',
+    label: 'Claro',
+    icon: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5" /></>,
+  },
+  {
+    value: 'dark',
+    label: 'Oscuro',
+    icon: <path d="M20.9 13.4A9 9 0 0 1 10.6 3.1a9 9 0 1 0 10.3 10.3Z" />,
+  },
+]
+
 export default function App(): ReactElement {
   const [mode, setMode] = useState<'explore'|'plan'>('plan')
   const theme = useThemePreference()
@@ -63,14 +81,25 @@ export default function App(): ReactElement {
               setMode('explore')
             }}>Explorar rutas</Button>
           </nav>
-          <label className={styles.themeSwitch}>
-            <span>Tema</span>
-            <select aria-label="Tema" value={theme.preference} onChange={event => theme.choosePreference(event.target.value as ThemePreference)}>
-              <option value="system">Sistema</option>
-              <option value="light">Claro</option>
-              <option value="dark">Oscuro</option>
-            </select>
-          </label>
+          <fieldset className={styles.themeSwitch} aria-label="Tema">
+            {themeOptions.map(({ value, label, icon }) => (
+              <label className={styles.themeOption} key={value} title={label}>
+                <input
+                  type="radio"
+                  name="theme"
+                  value={value}
+                  aria-label={label}
+                  checked={theme.preference === value}
+                  onChange={() => theme.choosePreference(value)}
+                />
+                <span className={styles.themeIcon}>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    {icon}
+                  </svg>
+                </span>
+              </label>
+            ))}
+          </fieldset>
         </div>
       </header>
       <main className={styles.main} id="contenido">

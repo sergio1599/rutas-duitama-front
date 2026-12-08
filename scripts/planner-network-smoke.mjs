@@ -72,8 +72,8 @@ try {
     const results = page.getByRole('region', {name: 'Resultados del viaje'})
     const paths = page.locator('.leaflet-overlay-pane path.planner-leg')
     const transfer = body.alternatives.find(option => option.kind === 'transfer')
-    const selectedIndex = transfer ? summary.alternativeCount - summary.transferCount : 0
-    const button = results.getByRole('listitem').nth(selectedIndex).getByRole('button')
+    const group = results.getByRole('list', {name: transfer ? 'Con transbordo' : 'Viajes directos'})
+    const button = group.getByRole('button').first()
     await button.click()
     assert.equal(await button.getAttribute('aria-pressed'), 'true')
     const legCount = transfer ? 5 : 3
