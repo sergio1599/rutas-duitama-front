@@ -194,6 +194,10 @@ export function apiUrl(path: string): string {
 async function post(path: string, body: unknown, signal: AbortSignal): Promise<unknown> {
   try {
     const response = await fetch(apiUrl(path), {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body), signal})
+    if (response.status === 429) {
+      const service = path.startsWith('journeys/') ? 'El servicio de caminatas' : 'El servicio de búsqueda de lugares'
+      throw new PlannerError(`${service} alcanzó su límite de solicitudes. Intenta más tarde.`)
+    }
     if (!response.ok) {
       throw new PlannerError(response.status === 422 ? 'Entrada inválida.' : response.status === 504 ? 'La búsqueda agotó el plazo.' : 'Proveedor no disponible. Intenta de nuevo; el explorador sigue disponible.')
     }

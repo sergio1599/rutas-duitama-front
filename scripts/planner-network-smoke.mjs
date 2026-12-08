@@ -30,7 +30,6 @@ try {
       const label = `${endpoint} transbordo`
       await page.getByRole('combobox', {name: endpoint, exact: true}).fill(label)
       await page.getByRole('option', {name: label, exact: true}).click()
-      await page.getByRole('button', {name: `Confirmar ${endpoint.toLowerCase()}`, exact: true}).click()
     }
   } else {
     // Search uses the real client/hook; labels and coordinates are never logged.

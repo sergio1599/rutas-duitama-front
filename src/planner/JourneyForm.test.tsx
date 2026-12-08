@@ -14,17 +14,23 @@ it('explains external processing visibly before the initial search controls', ()
  expect(notice).toHaveTextContent('puntos elegidos')
  expect(notice.compareDocumentPosition(screen.getByLabelText('Origen')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
-it('requires explicit confirmation before planning', async () => {
- vi.stubGlobal('fetch', async ()=>new Response(JSON.stringify(examples.places_response)))
+it('chooses clicked suggestions and waits for Buscar viajes before requesting options', async () => {
+ const fetch = vi.fn(async (url:string)=>new Response(JSON.stringify(
+  url.endsWith('/journeys/options') ? {schema_version:1,outcome:'no_journey',alternatives:[],operational_validity:'unverified'} : examples.places_response,
+ )))
+ vi.stubGlobal('fetch', fetch)
  render(<Form />)
- fireEvent.change(screen.getByLabelText('Origen'),{target:{value:'Parque'}})
- fireEvent.click(await screen.findByRole('option',{name:'Ejemplo de lugar'}))
- expect(screen.queryByText('Lugar confirmado')).not.toBeInTheDocument()
- fireEvent.click(screen.getByRole('button',{name:'Confirmar origen'}))
- expect(screen.getByText('Lugar confirmado')).toBeInTheDocument()
- expect(screen.getByRole('button',{name:'Buscar viajes'})).toBeDisabled()
+ const search = screen.getByRole('button',{name:'Buscar viajes'})
+ for (const label of ['Origen','Destino']) {
+  fireEvent.change(screen.getByRole('combobox',{name:label}),{target:{value:'Parque'}})
+  fireEvent.click(await screen.findByRole('option',{name:'Ejemplo de lugar'}))
+ }
+ expect(search).toBeEnabled()
+ expect(fetch.mock.calls.some(([url])=>url.endsWith('/journeys/options'))).toBe(false)
+ await act(async()=>fireEvent.click(search))
+ expect(fetch.mock.calls.filter(([url])=>url.endsWith('/journeys/options'))).toHaveLength(1)
 })
-it('debounces suggestions at three characters and supports keyboard selection before confirmation', async () => {
+it('debounces suggestions at three characters and chooses a highlighted suggestion with Enter', async () => {
  vi.useFakeTimers()
  const fetch = vi.fn(async ()=>new Response(JSON.stringify(examples.places_response)))
  vi.stubGlobal('fetch',fetch)
@@ -41,10 +47,10 @@ it('debounces suggestions at three characters and supports keyboard selection be
  fireEvent.keyDown(input,{key:'ArrowDown'})
  expect(input).toHaveAttribute('aria-activedescendant','planner-destination-option-0')
  fireEvent.keyDown(input,{key:'Enter'})
- expect(screen.getByRole('button',{name:'Confirmar destino'})).toBeEnabled()
  expect(screen.getByRole('button',{name:'Buscar viajes'})).toBeDisabled()
- fireEvent.click(screen.getByRole('button',{name:'Confirmar destino'}))
- expect(screen.getByText('Lugar confirmado')).toBeVisible()
+ expect(input).toHaveValue('Ejemplo de lugar')
+ expect(input).toHaveAttribute('aria-expanded','false')
+ expect(screen.getByText('Lugar elegido')).toBeVisible()
 })
 it('ignores a stale geolocation callback after editing the origin', () => {
  let success: PositionCallback | undefined
@@ -54,7 +60,7 @@ it('ignores a stale geolocation callback after editing the origin', () => {
  fireEvent.change(screen.getByLabelText('Origen'), {target: {value: 'Nuevo origen'}})
  act(() => success?.({coords: {latitude: 5.826, longitude: -73.034}} as GeolocationPosition))
  expect(screen.getByLabelText('Origen')).toHaveValue('Nuevo origen')
- expect(screen.queryByText('Lugar confirmado')).not.toBeInTheDocument()
+ expect(screen.queryByText('Lugar elegido')).not.toBeInTheDocument()
  expect(screen.getByRole('button', {name: 'Buscar viajes'})).toBeDisabled()
 })
 it('restarts debounce on swap even when both endpoint texts are identical', async () => {
@@ -87,7 +93,8 @@ it('does not select a stale keyboard index after swapping to a shorter suggestio
  fireEvent.click(screen.getByRole('button',{name:'Intercambiar origen y destino'}))
  await screen.findByRole('option',{name:'Uno 0'})
  fireEvent.keyDown(origin,{key:'Enter'})
- expect(screen.getByRole('button',{name:'Confirmar origen'})).toBeDisabled()
+ expect(origin).toHaveValue('Uno')
+ expect(screen.queryByText('Lugar elegido')).not.toBeInTheDocument()
  const count=queries.length
  await act(async()=>new Promise(resolve=>setTimeout(resolve,450)))
  expect(queries).toHaveLength(count)

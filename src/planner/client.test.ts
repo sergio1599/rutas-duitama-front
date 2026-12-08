@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
 import examples from '../../docs/contracts/direct-planner-v1/examples.json'
 import { mixedOptions } from '../test/journeyFixtures'
-import { parseJourneyOptions, parsePlanResult, parsePlacesResult, searchPlaces } from './client'
+import { planJourneyOptions, parseJourneyOptions, parsePlanResult, parsePlacesResult, searchPlaces } from './client'
 afterEach(() => vi.unstubAllGlobals())
 describe('planner boundary', () => {
   it('accepts the canonical backend response', () => expect(parsePlanResult(examples.direct_responses[0], examples.direct_request).alternatives).toHaveLength(1))
@@ -23,6 +23,15 @@ describe('planner boundary', () => {
   })
 })
 describe('combined journey options', () => {
+  it('reports the walking request limit without exposing provider details', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({
+      code: 'provider_rate_limited', message: 'secret address key',
+    }), {status:429}))
+    await expect(planJourneyOptions(examples.direct_request, new AbortController().signal)).rejects.toThrow(
+      /^El servicio de caminatas alcanzó su límite de solicitudes\. Intenta más tarde\.$/,
+    )
+  })
+
   it('preserves the backend order of mixed results', () => {
     const mixed = mixedOptions()
     const body = { ...mixed, alternatives: [...mixed.alternatives].reverse() }
