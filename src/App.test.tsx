@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { candidate, controlledHttp, catalogFixture, dynamicFixture } from './test/controlledHttp'
@@ -42,6 +43,37 @@ it('renders unknown date and license on a loaded candidate while retaining an in
 })
 
 describe('historical catalog', () => {
+  it('shows dated B7 sources for either direction and drops them when another route is selected', async () => {
+    const catalog = catalogFixture()
+    const published = JSON.parse(readFileSync('public/data/catalog/catalog.json', 'utf8'))
+    catalog.routes = catalog.routes.map((entry: { route_code: string; id: string }) => entry.route_code === 'B7'
+      ? published.routes.find((route: { id: string }) => route.id === entry.id)
+      : entry)
+    const requests = controlledHttp({ catalog })
+    render(<App />)
+    await waitFor(() => expect(requests).toHaveLength(1))
+    const routeSelector = screen.getByRole('combobox', { name: 'Ruta histórica' })
+    fireEvent.change(routeSelector, { target: { value: 'B7' } })
+
+    for (const direction of ['B7-1', 'B7-2']) {
+      fireEvent.change(screen.getByRole('combobox', { name: 'Sentido del recorrido' }), { target: { value: direction } })
+      const request = requests.find(({ url }) => url.endsWith(`/${direction}-candidate.geojson`))!
+      await act(async () => request.respond(candidate(direction)))
+      const detail = await screen.findByRole('region', { name: 'Detalle del recorrido' })
+      const evidence = within(detail).getByRole('region', { name: 'Información documentada' })
+      expect(evidence).toHaveTextContent(/Febrero de 2026.*Centro Regional Universitario/i)
+      expect(evidence).toHaveTextContent(/Septiembre de 2026.*trazado autorizado/i)
+      expect(within(evidence).getByRole('link', { name: /UPTC/ })).toHaveAttribute('href', expect.stringMatching(/^https:\/\/www\.uptc\.edu\.co\//))
+      expect(within(evidence).getByRole('link', { name: /Ministerio de Transporte/ })).toHaveAttribute('href', expect.stringMatching(/^https:\/\/mintransporte\.gov\.co\//))
+      expect(detail).toHaveTextContent(/Estado actual.*Operación sin confirmar/)
+      expect(screen.getByText(historicalNotice)).toBeInTheDocument()
+    }
+
+    fireEvent.change(routeSelector, { target: { value: 'A1' } })
+    expect(screen.getByRole('region', { name: 'Detalle del recorrido' })).toHaveTextContent('A1-1')
+    expect(screen.queryByRole('region', { name: 'Información documentada' })).not.toBeInTheDocument()
+  })
+
   it('keeps the historical context and labeled selection available during loading and error', async () => {
     const requests = controlledHttp()
     render(<App />)

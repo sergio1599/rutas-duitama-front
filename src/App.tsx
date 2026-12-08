@@ -97,7 +97,9 @@ export default function App(): ReactElement {
               setPicking(null)
             }} />
           </div>
-          {mode === 'explore' && (route ? <div className={styles.details}><RouteDetails route={route} /></div> : state.status === 'needs_review' ? <div className={styles.details}><RouteDetails entry={state.entry} /></div> : null)}
+          {mode === 'explore' && entry && (route || state.status === 'needs_review') && (
+            <div className={styles.details}><RouteDetails entry={entry} route={route} /></div>
+          )}
         </div>
         <aside className={styles.flexibleNote} aria-label="Parada y descenso flexible">
           <strong>Parada y descenso flexible</strong>
