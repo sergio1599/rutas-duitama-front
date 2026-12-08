@@ -298,24 +298,16 @@
 .summaryPlaces dd { margin: 0; font-weight: 650; font-size: .9rem; overflow-wrap: anywhere; }
 .summaryLimit { margin: .75rem 0 0; font-size: .8125rem; color: var(--muted); }
 
-.flexibleNote {
-  max-width: 56rem;
-  margin-block: 1.25rem 1.5rem;
-  padding-inline-start: .875rem;
-  border-inline-start: 2px solid var(--control-border);
-  font-size: .8125rem;
-}
-
-.flexibleNote p { color: var(--muted); margin: .2rem 0 0; }
-
 .footer {
   border-top: 1px solid var(--border);
+  margin-block-start: 1.25rem;
   padding-block: 1rem 1.25rem;
   color: var(--muted);
   font-size: .8125rem;
 }
 
 .footer p { margin: 0; }
+.footer p + p { margin-block-start: .375rem; }
 
 @media (min-width: 52rem) {
   .layout {

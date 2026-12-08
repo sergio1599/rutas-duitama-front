@@ -12,7 +12,7 @@
   justify-content: space-between;
   align-items: center;
   gap: .75rem;
-  margin-bottom: .875rem;
+  margin-bottom: .375rem;
 }
 
 .heading h2 { margin: 0; font-size: 1.25rem; font-weight: 720; }
@@ -20,12 +20,15 @@
 .code {
   padding: .25rem .55rem;
   border-radius: .375rem;
-  background: var(--solid);
-  color: var(--solid-ink);
+  background: var(--operator-soft, var(--solid));
+  color: var(--operator-ink, var(--solid-ink));
+  box-shadow: inset 0 0 0 1px var(--operator-outline, transparent);
   font-size: .8125rem;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
 }
+
+.operator { margin: 0 0 .875rem; color: var(--muted); font-size: .875rem; font-weight: 650; }
 
 .direction {
   padding: .75rem .875rem;
@@ -40,21 +43,11 @@
 }
 
 .facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 .875rem;
   margin: 0;
-}
-
-.facts div {
-  min-width: 0;
-  padding-block: .625rem;
-  border-bottom: 1px solid var(--border);
 }
 
 .facts dt { margin-bottom: .25rem; color: var(--muted); font-size: .8125rem; }
 .facts dd { margin: 0; font-size: .875rem; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
-.facts dd a { font-size: inherit; font-weight: 600; }
 
 .panel > div:has(> ul) {
   padding: .875rem;
@@ -78,16 +71,4 @@
 .documents time { font-weight: 650; }
 .documents a { font-size: .875rem; font-weight: 600; line-height: 1.45; }
 
-.sourceNote {
-  padding-top: .875rem;
-  margin: 1rem 0 .5rem;
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-  font-size: .8125rem;
-}
-
-.panel > a { font-size: .875rem; font-weight: 650; }
-
-@media (max-width: 22rem) {
-  .facts { grid-template-columns: minmax(0, 1fr); }
-}
+.panel > a { display: inline-flex; align-items: center; min-block-size: 2.75rem; margin-top: .375rem; font-size: .875rem; font-weight: 650; }

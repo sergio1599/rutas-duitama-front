@@ -64,6 +64,11 @@
 }
 
 * { box-sizing: border-box; }
+[data-operator-family=A] { --operator-ink: #163f68; --operator-soft: #f7fbff; --operator-outline: #95b4d2; }
+[data-operator-family=B] { --operator-ink: #fff; --operator-soft: #19538f; }
+[data-operator-family=C] { --operator-ink: #30343b; --operator-soft: #f5cf53; }
+:root[data-theme=dark] [data-operator-family=A] { --operator-ink: #153f69; --operator-soft: #e4effa; --operator-outline: #94bee9; }
+:root[data-theme=dark] [data-operator-family=B] { --operator-soft: #255a99; }
 [hidden] { display: none !important; }
 body { margin: 0; min-width: 0; background: var(--canvas); color: var(--ink); }
 h1, h2, h3, p { margin-top: 0; }

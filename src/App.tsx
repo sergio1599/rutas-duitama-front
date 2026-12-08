@@ -205,12 +205,9 @@ export default function App(): ReactElement {
             <div className={styles.details}><RouteDetails entry={entry} route={route} /></div>
           )}
         </div>
-        <aside className={styles.flexibleNote} aria-label="Parada y descenso flexible">
-          <strong>Parada y descenso flexible</strong>
-          <p>Las personas hacen la parada y solicitan el descenso a lo largo del recorrido. Este visor no determina puntos seguros o permitidos para hacerlo.</p>
-        </aside>
       </main>
       <footer className={styles.footer}>
+        <p>El mapa no confirma si los puntos de abordaje y descenso son seguros o permitidos.</p>
         <p>Datos históricos: <a href="https://www.openstreetmap.org/copyright">© colaboradores de OpenStreetMap</a>, bajo <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>.</p>
       </footer>
     </Theme>

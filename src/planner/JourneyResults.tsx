@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { operatorFamily, operatorName } from '../data/routeOperators'
 import { optionJourney } from './types'
 import type { BusSection, JourneyOption, SuggestedPoint } from './types'
 import type { Planner } from './usePlanner'
@@ -9,22 +10,6 @@ const outcomes = {
   outside_coverage: 'Los puntos están fuera de la cobertura del catálogo.',
   points_too_close: 'Los puntos están demasiado cerca para buscar un viaje en buseta.',
   ready: '',
-}
-
-const operatorNames = {
-  A: 'Trans Tundama S.A.',
-  B: 'Héroes LTDA',
-  C: 'Tures SAS',
-}
-
-function operatorFamily(section: BusSection) {
-  const family = section.route_code.charAt(0)
-  return /^[ABC]\d+$/.test(section.route_code) ? family as keyof typeof operatorNames : undefined
-}
-
-function operatorName(section: BusSection) {
-  const family = operatorFamily(section)
-  return family ? operatorNames[family] : section.operator ?? 'Sin documentar'
 }
 
 function routeLabel(section: BusSection) {

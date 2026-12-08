@@ -53,7 +53,7 @@ it('responds to live system theme changes while Sistema is chosen', () => {
   expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
 })
 
-it('renders unknown date and license on a loaded candidate while retaining an invalid pending direction', async () => {
+it('renders an unknown historical date while retaining an invalid pending direction', async () => {
   const { catalog, bytes } = dynamicFixture()
   const entry = catalog.routes.find((item: { id: string }) => item.id === 'A12-1')
   entry.source.timestamp = entry.source.license = null
@@ -72,8 +72,8 @@ it('renders unknown date and license on a loaded candidate while retaining an in
   await act(async () => requests[1].respond(nullableBytes))
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/A12-1.*disponible/))
   const detail = screen.getByRole('region', { name: 'Detalle del recorrido' })
-  expect(detail).toHaveTextContent(/Extracción del origen.*Sin documentar/)
-  expect(detail).toHaveTextContent(/Licencia de los datos.*Sin documentar/)
+  expect(detail).toHaveTextContent(/Fecha del registro histórico.*Sin documentar/)
+  expect(detail).not.toHaveTextContent('Licencia de los datos')
   expect(detail).not.toHaveTextContent('1970')
   // The ready metadata commit can precede Leaflet's external layer effect.
   // Wait for the actual drawn candidate before proving the pending selection clears it.
@@ -109,7 +109,8 @@ describe('historical catalog', () => {
       expect(evidence).toHaveTextContent(/Septiembre de 2026.*trazado autorizado/i)
       expect(within(evidence).getByRole('link', { name: /UPTC/ })).toHaveAttribute('href', expect.stringMatching(/^https:\/\/www\.uptc\.edu\.co\//))
       expect(within(evidence).getByRole('link', { name: /Ministerio de Transporte/ })).toHaveAttribute('href', expect.stringMatching(/^https:\/\/mintransporte\.gov\.co\//))
-      expect(detail).toHaveTextContent(/Estado actual.*Operación sin confirmar/)
+      expect(within(detail).getByText('Héroes LTDA')).toBeVisible()
+      expect(detail).not.toHaveTextContent('Estado actual')
       expect(screen.getByText(historicalNotice)).toBeInTheDocument()
     }
 
@@ -144,10 +145,12 @@ describe('historical catalog', () => {
     const details = await screen.findByRole('region', { name: 'Detalle del recorrido' })
     expect(details).toHaveTextContent('A3-1')
     expect(details).toHaveTextContent('Cerro Pino → San Luis')
-    expect(details).toHaveTextContent('Tundama')
-    expect(details).toHaveTextContent(/Extracción del origen.*2016/)
+    expect(within(details).getByText('Trans Tundama S.A.')).toBeVisible()
+    expect(within(details).getByText('A3-1')).toHaveAttribute('data-operator-family', 'A')
+    expect(details).toHaveTextContent(/Fecha del registro histórico.*2016/)
+    expect(details).not.toHaveTextContent(/Archivo de origen|SHA256|Estado actual|Licencia de los datos/)
     expect(within(details).getByRole('link', { name: /Ver evidencia/ })).toHaveAttribute('href', expect.stringContaining('https://'))
-    expect(within(details).getByRole('link', { name: 'ODbL' })).toHaveAttribute('href', 'https://opendatacommons.org/licenses/odbl/1-0/')
+    expect(within(details).queryByRole('link', { name: 'ODbL' })).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Mapa del recorrido histórico' })).toHaveTextContent('A3-1')
     fireEvent.change(screen.getByRole('combobox', { name: 'Sentido del recorrido' }), { target: { value: 'A3-2' } })
     expect(screen.queryByRole('region', { name: 'Detalle del recorrido' })).not.toBeInTheDocument()
@@ -156,8 +159,10 @@ describe('historical catalog', () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/A3-2.*disponible/))
     expect(screen.getByRole('region', { name: 'Detalle del recorrido' })).toHaveTextContent('San Luis → Cerro Pino')
     expect(screen.getByRole('status')).toHaveTextContent(/A3-2.*disponible/)
-    expect(screen.getByText(/solicitan el descenso/)).toBeInTheDocument()
-    expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: /OpenStreetMap/ })).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright')
+    const footer = within(screen.getByRole('contentinfo'))
+    expect(footer.getByText(/puntos de abordaje y descenso son seguros o permitidos/)).toBeVisible()
+    expect(footer.getByRole('link', { name: /OpenStreetMap/ })).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright')
+    expect(footer.getByRole('link', { name: 'ODbL' })).toHaveAttribute('href', 'https://opendatacommons.org/licenses/odbl/1-0/')
   })
 
   it('keeps A3-2 detail and viewport when an earlier A3-1 HTTP response arrives late', async () => {

@@ -250,11 +250,6 @@
   color: var(--ink);
   text-align: start;
 }
-.results [data-operator-family=A] { --operator-ink: #163f68; --operator-soft: #f7fbff; --operator-outline: #95b4d2; }
-.results [data-operator-family=B] { --operator-ink: #fff; --operator-soft: #19538f; }
-.results [data-operator-family=C] { --operator-ink: #30343b; --operator-soft: #f5cf53; }
-:global(:root[data-theme=dark]) .results [data-operator-family=A] { --operator-ink: #153f69; --operator-soft: #e4effa; --operator-outline: #94bee9; }
-:global(:root[data-theme=dark]) .results [data-operator-family=B] { --operator-ink: #fff; --operator-soft: #255a99; }
 .alternative:hover { border-color: var(--accent); background: var(--surface-alt); }
 .alternative[aria-pressed=true] {
   border-color: var(--accent);
