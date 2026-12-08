@@ -21,8 +21,12 @@ export function plannerReducer(s:PlannerState,a:Action):PlannerState {
  case 'loading': return {...idle(s),status:'loading',requestId:a.id}
  case 'ready': {
   if (s.requestId !== a.id || s.status !== 'loading') return s
-  const first = a.result.alternatives[0]
-  return {...s,status:'ready',result:a.result,selectedId:first ? optionJourney(first).id : null}
+  const alternatives = [
+   ...a.result.alternatives.filter(option => option.kind === 'direct'),
+   ...a.result.alternatives.filter(option => option.kind === 'transfer'),
+  ]
+  const first = alternatives[0]
+  return {...s,status:'ready',result:{...a.result, alternatives},selectedId:first ? optionJourney(first).id : null}
  }
  case 'error': return s.requestId === a.id && s.status === 'loading' ? {...s,status:'error',message:a.message} : s
  case 'select': return s.status === 'ready' && s.result.alternatives.some(v=>optionJourney(v).id===a.id) ? {...s,selectedId:a.id} : s

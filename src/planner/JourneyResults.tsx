@@ -70,7 +70,7 @@ export function JourneyResults({ planner, onSelect }: { planner: Planner; onSele
             const selected = state.selectedId === journey.id
             const walkTotal = journey.legs.reduce((total, leg) => total + (leg.kind === 'walk' ? leg.distance_m : 0), 0)
             const summaryId = `alternative-summary-${index}`
-            return <li key={journey.id}>
+            return <li key={journey.id} data-option-kind={option.kind}>
               <button type="button" className={styles.alternative} data-operator-family={option.kind === 'direct' ? operatorFamily(option.journey) : undefined} aria-label={sections.map(routeLabel).join(' → ')} aria-pressed={selected} aria-describedby={`${summaryId} ${summaryId}-walk`} onClick={event => {
                 planner.select(journey.id)
                 if (event.detail > 0) onSelect?.()

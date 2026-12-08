@@ -71,17 +71,17 @@ try {
   if (body.outcome === 'ready') {
     const results = page.getByRole('region', {name: 'Resultados del viaje'})
     const paths = page.locator('.leaflet-overlay-pane path.planner-leg')
-    const transferIndex = body.alternatives.findIndex(option => option.kind === 'transfer')
-    const selectedIndex = transferIndex < 0 ? 0 : transferIndex
+    const transfer = body.alternatives.find(option => option.kind === 'transfer')
+    const selectedIndex = transfer ? summary.alternativeCount - summary.transferCount : 0
     const button = results.getByRole('listitem').nth(selectedIndex).getByRole('button')
     await button.click()
     assert.equal(await button.getAttribute('aria-pressed'), 'true')
-    const legCount = transferIndex < 0 ? 3 : 5
+    const legCount = transfer ? 5 : 3
     await paths.nth(legCount - 1).waitFor({state: 'attached'})
     summary.drawnLegs = await paths.count()
     assert.equal(summary.drawnLegs, legCount)
-    if (transferIndex >= 0) {
-      const { first, second } = body.alternatives[transferIndex]
+    if (transfer) {
+      const { first, second } = transfer
       await page.getByRole('button', {name: `Descenso para transbordar de la ruta ${first.route_code}`, exact: true}).waitFor()
       await page.getByRole('button', {name: `Abordaje de transbordo en la ruta ${second.route_code}`, exact: true}).waitFor()
     }

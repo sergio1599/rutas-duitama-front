@@ -44,7 +44,11 @@ function suggested(value: unknown): SuggestedPoint {
   point(s.walking_endpoint)
   return value as SuggestedPoint
 }
-function resultAlternatives(input: unknown, emptyOutcome: 'no_direct' | 'no_journey'): unknown[] {
+const directResultLimit = 3
+const directOptionLimit = 6
+const transferOptionLimit = 3
+
+function resultAlternatives(input: unknown, emptyOutcome: 'no_direct' | 'no_journey', limit: number): unknown[] {
   const r = obj(input, ['schema_version', 'catalog', 'outcome', 'alternatives', 'search_limited', 'provider_incomplete', 'operational_validity'])
   const version = obj(r.catalog, ['sha256', 'source_commit'])
   if (version.sha256 !== manifest.catalog_sha256 || version.source_commit !== catalog.source.commit) {
@@ -53,7 +57,7 @@ function resultAlternatives(input: unknown, emptyOutcome: 'no_direct' | 'no_jour
   if (r.schema_version !== 1 || r.operational_validity !== 'unverified') invalid()
   if (typeof r.search_limited !== 'boolean' || typeof r.provider_incomplete !== 'boolean') invalid()
   if (typeof r.outcome !== 'string' || !['ready', emptyOutcome, 'outside_coverage', 'points_too_close'].includes(r.outcome)) invalid()
-  if (!Array.isArray(r.alternatives) || r.alternatives.length > 3) invalid()
+  if (!Array.isArray(r.alternatives) || r.alternatives.length > limit) invalid()
   if (r.outcome === 'ready' ? r.alternatives.length === 0 : r.alternatives.length !== 0) invalid()
   return r.alternatives
 }
@@ -145,19 +149,23 @@ function validateTransfer(value: unknown, query: DirectQuery) {
 
 export function parsePlanResult(input: unknown, query: DirectQuery): PlanResult {
   const seenPatterns = new Set<string>()
-  for (const value of resultAlternatives(input, 'no_direct')) validateDirect(value, query, seenPatterns)
+  for (const value of resultAlternatives(input, 'no_direct', directResultLimit)) validateDirect(value, query, seenPatterns)
   return input as PlanResult
 }
 
 export function parseJourneyOptions(input: unknown, query: DirectQuery): JourneyOptionsResult {
   const seenPatterns = new Set<string>()
   const seenIds = new Set<string>()
-  for (const value of resultAlternatives(input, 'no_journey')) {
+  let transfers = 0
+  for (const value of resultAlternatives(input, 'no_journey', directOptionLimit + transferOptionLimit)) {
     const option = obj(value, ['kind', 'journey', 'id', 'first', 'second', 'legs'])
     let id: string
     if (option.kind === 'direct') {
+      if (seenPatterns.size >= directOptionLimit) invalid()
       id = validateDirect(obj(value, ['kind', 'journey']).journey, query, seenPatterns)
     } else if (option.kind === 'transfer') {
+      transfers += 1
+      if (transfers > transferOptionLimit) invalid()
       id = validateTransfer(value, query)
     } else {
       invalid()

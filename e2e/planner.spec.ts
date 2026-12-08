@@ -140,7 +140,10 @@ test('map_pick_and_interchange', async ({ page }) => {
 })
 
 test('selecting an option with a transfer draws distinct bus legs and shows both transfer stops', async ({ page }) => {
-  await page.route('**/api/v1/journeys/options', route => route.fulfill({ json: mixedOptions(journey()) }))
+  const mixed = mixedOptions(journey())
+  await page.route('**/api/v1/journeys/options', route => route.fulfill({
+    json: { ...mixed, alternatives: [...mixed.alternatives].reverse() },
+  }))
   await start(page)
   await choosePlaces(page)
   await page.getByRole('button', { name: 'Buscar viajes', exact: true }).click()
@@ -149,6 +152,7 @@ test('selecting an option with a transfer draws distinct bus legs and shows both
   const direct = results.getByRole('button', { name: /^Ruta A1 · [^·]+ · sentido 1$/ })
   await expect(results.getByRole('listitem').first()).toContainText('0 transbordos')
   await expect(direct).toHaveAttribute('aria-pressed', 'true')
+  await expect(paths(page)).toHaveCount(3)
   await transfer.click()
   await expect(transfer).toHaveAttribute('aria-pressed', 'true')
   await expect(results).toContainText('1 transbordo')
