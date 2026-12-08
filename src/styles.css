@@ -25,7 +25,6 @@
   --map-tile-filter: none;
   --route-one: #08716c;
   --route-two: #a23828;
-  --route-two-soft: #f9eae3;
   --route-walk: #6540b4;
   --route-halo: #fff;
   --shadow: 0 4px 16px #1830290a;
@@ -55,7 +54,6 @@
   --map-tile-filter: brightness(.54) saturate(.58) contrast(.88);
   --route-one: #73e2d4;
   --route-two: #ff9f85;
-  --route-two-soft: #472a28;
   --route-walk: #d5b6ff;
   --route-halo: #202923;
   --shadow: 0 4px 16px #0003;

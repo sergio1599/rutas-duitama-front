@@ -10,8 +10,24 @@ const outcomes = {
   ready: '',
 }
 
+const operatorNames = {
+  A: 'Trans Tundama S.A.',
+  B: 'Héroes LTDA',
+  C: 'Tures SAS',
+}
+
+function operatorFamily(section: BusSection) {
+  const family = section.route_code.charAt(0)
+  return /^[ABC]\d+$/.test(section.route_code) ? family as keyof typeof operatorNames : undefined
+}
+
+function operatorName(section: BusSection) {
+  const family = operatorFamily(section)
+  return family ? operatorNames[family] : section.operator ?? 'Sin documentar'
+}
+
 function routeLabel(section: BusSection) {
-  return `Ruta ${section.route_code} · ${section.operator ?? 'Sin documentar'} · sentido ${section.direction}`
+  return `Ruta ${section.route_code} · ${operatorName(section)} · sentido ${section.direction}`
 }
 
 function distance(meters: number) {
@@ -55,12 +71,15 @@ export function JourneyResults({ planner, onSelect }: { planner: Planner; onSele
             const walkTotal = journey.legs.reduce((total, leg) => total + (leg.kind === 'walk' ? leg.distance_m : 0), 0)
             const summaryId = `alternative-summary-${index}`
             return <li key={journey.id}>
-              <button type="button" className={styles.alternative} aria-label={sections.map(routeLabel).join(' → ')} aria-pressed={selected} aria-describedby={`${summaryId} ${summaryId}-walk`} onClick={event => {
+              <button type="button" className={styles.alternative} data-operator-family={option.kind === 'direct' ? operatorFamily(option.journey) : undefined} aria-label={sections.map(routeLabel).join(' → ')} aria-pressed={selected} aria-describedby={`${summaryId} ${summaryId}-walk`} onClick={event => {
                 planner.select(journey.id)
                 if (event.detail > 0) onSelect?.()
               }}>
-                <span className={styles.routePills}>
-                  {sections.map((section, index) => <span className={styles.routePill} data-route={index + 1} key={section.pattern_id}>{section.route_code}</span>)}
+                <span className={styles.cardRoutes}>
+                  {sections.map(section => <span className={styles.cardRoute} key={section.pattern_id}>
+                    <span className={styles.routePill} data-operator-family={operatorFamily(section)}>{section.route_code}</span>
+                    <span className={styles.operatorName}>{operatorName(section)}</span>
+                  </span>)}
                 </span>
                 {selected && <span className={styles.activeHint} aria-hidden="true">En el mapa</span>}
                 <span className={styles.tripType} id={summaryId}>{option.kind === 'transfer' ? '1 transbordo' : 'Directo · 0 transbordos'}</span>
@@ -79,7 +98,7 @@ export function JourneyResults({ planner, onSelect }: { planner: Planner; onSele
                 const route = leg.kind === 'bus' ? sections[index === 3 ? 1 : 0] : null
                 const label = route ? `Buseta ${route.route_code}` : index === 0 ? 'Caminata de entrada' : index === 2 && option.kind === 'transfer' ? 'Transbordo a pie' : 'Caminata de salida'
                 return <li key={index} data-leg={leg.kind === 'walk' ? 'walk' : index === 1 ? 'bus-one' : 'bus-two'}>
-                  <span>{label}{route && <small>{route.operator ?? 'Sin documentar'} · sentido {route.direction}</small>}</span>
+                  <span>{label}{route && <small>{operatorName(route)} · sentido {route.direction}</small>}</span>
                   <strong>{distance(leg.distance_m)}</strong>
                 </li>
               })}

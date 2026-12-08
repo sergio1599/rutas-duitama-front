@@ -40,12 +40,23 @@
   padding: .6rem .65rem; border: 1px solid var(--border); border-radius: .52rem; background: var(--surface-alt); color: var(--ink);
   text-align: start;
 }
+.results [data-operator-family=A] { --operator-accent: #36825e; --operator-ink: #174e38; --operator-soft: #dff2e8; }
+.results [data-operator-family=B] { --operator-accent: #3976b7; --operator-ink: #205690; --operator-soft: #e3effd; }
+.results [data-operator-family=C] { --operator-accent: #a96d1b; --operator-ink: #704610; --operator-soft: #fff0d2; }
+:global(:root[data-theme=dark]) .results [data-operator-family=A] { --operator-accent: #7acba4; --operator-ink: #b2ecd0; --operator-soft: #213e31; }
+:global(:root[data-theme=dark]) .results [data-operator-family=B] { --operator-accent: #81b6fc; --operator-ink: #b8d9ff; --operator-soft: #253d5a; }
+:global(:root[data-theme=dark]) .results [data-operator-family=C] { --operator-accent: #e5ad54; --operator-ink: #ffda9a; --operator-soft: #48351e; }
+.alternative[data-operator-family] { box-shadow: inset 3px 0 0 var(--operator-accent); }
 .alternative:hover { border-color: var(--control-border); }
-.alternative[aria-pressed=true] { border-color: var(--accent); background: var(--active); box-shadow: inset 3px 0 0 var(--accent); }
-.routePills { display: flex; gap: .3rem; align-items: center; flex-wrap: wrap; }
-.routePill { color: var(--accent-ink); background: var(--accent-soft); padding: .1rem .45rem; border-radius: .32rem; font-size: .95rem; font-weight: 750; }
-.routePill[data-route="2"] { background: var(--route-two-soft); color: var(--route-two); }
-.activeHint { color: var(--accent-ink); font-size: .72rem; font-weight: 700; text-align: right; }
+.alternative[aria-pressed=true] { border-color: var(--accent); background: var(--active); box-shadow: inset 3px 0 0 var(--operator-accent, var(--accent)); }
+.cardRoutes { display: grid; gap: .3rem; grid-column: 1; }
+.cardRoute { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: .4rem; align-items: center; }
+.routePill {
+  color: var(--operator-ink, var(--ink)); background: var(--operator-soft, var(--border));
+  padding: .1rem .3rem; border-radius: .32rem; text-align: center; font-size: .95rem; font-weight: 750;
+}
+.operatorName { font-size: .79rem; font-weight: 650; overflow-wrap: anywhere; }
+.activeHint { color: var(--accent-ink); font-size: .72rem; font-weight: 700; text-align: right; align-self: start; grid-column: 2; }
 .tripType { color: var(--muted); font-size: .76rem; grid-column: 1; }
 .walkTotal { font-size: .84rem; font-weight: 700; grid-column: 2; text-align: right; }
 .activeTrip { margin-top: .85rem; padding-top: .8rem; border-top: 1px solid var(--border); }
