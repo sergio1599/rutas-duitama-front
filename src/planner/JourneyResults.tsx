@@ -69,12 +69,15 @@ function JourneyCard({ option, selected, select, onSelect }: {
       <span className={styles.cardRoutes}>
         {sections.map(section => <span className={styles.cardRoute} key={section.pattern_id}>
           <span className={styles.routePill} data-operator-family={operatorFamily(section)}>{section.route_code}</span>
-          <span className={styles.operatorName}>{operatorName(section)}</span>
+          <span className={styles.routeInfo}>
+            <span className={styles.operatorName}>{operatorName(section)}</span>
+            <span className={styles.direction}>Sentido {section.direction}</span>
+          </span>
         </span>)}
       </span>
       <span className={styles.cardMeta}>
-        {selected && <span className={styles.activeHint} aria-hidden="true">En el mapa</span>}
         <span className={styles.walkTotal} id={walkId}>{distance(walkTotal)} a pie</span>
+        <span className={styles.activeHint} aria-hidden="true">{selected && 'En el mapa'}</span>
       </span>
     </button>
   </li>
@@ -93,7 +96,7 @@ export function JourneyResults({ planner, onSelect }: { planner: Planner; onSele
     { kind: 'transfer', label: 'Con transbordo', options: options.filter(option => option.kind === 'transfer') },
   ].filter(group => group.options.length > 0)
 
-  return <section className={styles.results} aria-label="Resultados del viaje">
+  return <section className={styles.results} data-status={state.status} aria-label="Resultados del viaje">
     <div className={styles.resultsHeader}>
       {options.length > 0 && <h2>Alternativas de viaje</h2>}
       <p className={styles.fieldMessage} role="status" aria-live="polite">{message || (options.length > 0 ? `${options.length} ${options.length === 1 ? 'alternativa disponible' : 'alternativas disponibles'}` : '')}</p>
@@ -119,7 +122,7 @@ export function JourneyResults({ planner, onSelect }: { planner: Planner; onSele
           const sections = option.kind === 'transfer' ? [option.first, option.second] : [option.journey]
           return <div className={styles.activeTrip} key={journey.id}>
             <h3>Tramos del viaje</h3>
-            <ol className={styles.legs} aria-label="Tramos en orden">
+            <ol className={styles.legs} role="list" aria-label="Tramos en orden">
               {journey.legs.map((leg, index) => {
                 const route = leg.kind === 'bus' ? sections[index === 3 ? 1 : 0] : null
                 const label = route ? `Buseta ${route.route_code}` : index === 0 ? 'Caminata de entrada' : index === 2 && option.kind === 'transfer' ? 'Transbordo a pie' : 'Caminata de salida'

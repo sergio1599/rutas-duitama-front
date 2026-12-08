@@ -328,8 +328,8 @@ test('shows a compact journey with themed Leaflet controls at narrow widths', as
   await expect(results).toContainText('62 m a pie')
   await results.getByRole('button', { name: /Ruta A1.*Ruta A2/ }).click()
   await expect(paths(page)).toHaveCount(5)
-  await expect(paths(page).nth(1)).toHaveCSS('stroke', mobile ? 'rgb(115, 226, 212)' : 'rgb(8, 113, 108)')
-  await expect(page.locator('.leaflet-control-zoom-out')).toHaveCSS('background-color', mobile ? 'rgb(23, 35, 34)' : 'rgb(255, 255, 255)')
+  await expect(paths(page).nth(1)).toHaveCSS('stroke', mobile ? 'rgb(148, 179, 255)' : 'rgb(34, 85, 214)')
+  await expect(page.locator('.leaflet-control-zoom-out')).toHaveCSS('background-color', mobile ? 'rgb(20, 30, 47)' : 'rgb(255, 255, 255)')
   if (mobile) {
     await expect(page.locator('.leaflet-container')).toBeInViewport()
     await page.getByRole('link', { name: 'Ver alternativas' }).click()

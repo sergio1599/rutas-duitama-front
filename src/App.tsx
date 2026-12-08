@@ -69,17 +69,37 @@ export default function App(): ReactElement {
     : state.status === 'ready' ? `Recorrido ${entry.id} disponible: ${state.route.from} → ${state.route.to}.` : ''
 
   return (
-    <Theme className={styles.app} appearance={theme.appearance} accentColor="teal" grayColor="sage" radius="medium">
+    <Theme className={styles.app} appearance={theme.appearance} accentColor="blue" grayColor="slate" radius="medium">
+      <a className={styles.skipLink} href="#contenido">Saltar al contenido</a>
       <header className={styles.header}>
         <div className={styles.headerContent}>
-          <a className={styles.brand} href="#contenido"><span className={styles.brandMark} aria-hidden="true" />Rutas Duitama</a>
+          <a className={styles.brand} href="#contenido">
+            <span className={styles.brandMark}>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="5" y="3.5" width="14" height="15" rx="3" />
+                <path d="M5 12h14M7 21v-2.5m10 2.5v-2.5M8.5 15.3h.01m6.99 0h.01" />
+              </svg>
+            </span>
+            Rutas Duitama
+          </a>
           <nav className={styles.modes} aria-label="Modo de consulta">
-            <Button variant={mode === 'plan' ? 'solid' : 'ghost'} type="button" aria-pressed={mode === 'plan'} onClick={() => setMode('plan')}>Planear viaje</Button>
-            <Button variant={mode === 'explore' ? 'solid' : 'ghost'} type="button" aria-pressed={mode === 'explore'} onClick={() => {
+            <button type="button" aria-pressed={mode === 'plan'} onClick={() => setMode('plan')}>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="6" cy="5" r="2" /><circle cx="18" cy="19" r="2" />
+                <path d="M8 5h7.5a3.5 3.5 0 0 1 0 7h-7a3.5 3.5 0 0 0 0 7H16" />
+              </svg>
+              Planear viaje
+            </button>
+            <button type="button" aria-pressed={mode === 'explore'} onClick={() => {
               planner.cancel()
               setPicking(null)
               setMode('explore')
-            }}>Explorar rutas</Button>
+            }}>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15" />
+              </svg>
+              Explorar rutas
+            </button>
           </nav>
           <fieldset className={styles.themeSwitch} aria-label="Tema">
             {themeOptions.map(({ value, label, icon }) => (
@@ -102,12 +122,19 @@ export default function App(): ReactElement {
           </fieldset>
         </div>
       </header>
-      <main className={styles.main} id="contenido">
+      <main className={styles.main} id="contenido" tabIndex={-1}>
         <div className={styles.intro}>
-          <h1>{mode === 'explore' ? 'Catálogo histórico' : 'Planificador de viajes'}</h1>
-          <p>{mode === 'explore' ? 'Consulta las rutas y sus sentidos documentados.' : 'Compara viajes directos y con un transbordo.'}</p>
+          <div className={styles.introCopy}>
+            <h1>{mode === 'explore' ? 'Catálogo histórico' : 'Planificador de viajes'}</h1>
+            <p>{mode === 'explore' ? 'Consulta las rutas y sus sentidos documentados.' : 'Compara viajes directos y con un transbordo.'}</p>
+          </div>
+          <p className={styles.notice}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="9" /><path d="M12 7.5v4.7l3 1.8" />
+            </svg>
+            Recorrido histórico de 2016. Operación actual sin confirmar
+          </p>
         </div>
-        <p className={styles.notice}><span aria-hidden="true">!</span>Recorrido histórico de 2016. Operación actual sin confirmar</p>
         <div className={styles.layout}>
           <section className={styles.selection} aria-labelledby="selection-heading" hidden={mode!=='explore'}>
             <h2 id="selection-heading">Elige un recorrido</h2>
@@ -136,10 +163,7 @@ export default function App(): ReactElement {
             {(catalogLoad.state.status === 'error' || state.status === 'error') && (
               <Button className={styles.retry} type="button" onClick={catalogLoad.state.status === 'error' ? catalogLoad.retry : retry}>Reintentar carga</Button>
             )}
-            <div className={styles.selectionNote}>
-              <h3>Una referencia histórica</h3>
-              <p>Estos datos permiten explorar el trazado registrado. No confirman el servicio, horarios ni condiciones actuales.</p>
-            </div>
+            <p className={styles.selectionNote}>Los trazados registrados son una referencia histórica. Los horarios y las condiciones actuales del servicio están sin confirmar.</p>
           </section>
           {mode === 'plan' && <div className={styles.searchPanel}>
             {summary ? (

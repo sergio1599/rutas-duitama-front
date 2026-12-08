@@ -135,7 +135,11 @@ test('both directions, persistent map, keyboard fit, resize and subdirectory ass
   await fit.focus()
   await fit.press('Enter')
   await expect(fit).toBeFocused()
-  await expect.poll(relativePosition).toEqual(beforePan)
+  // Leaflet can round the fitted position differently by one CSS pixel after panning.
+  await expect.poll(async () => {
+    const afterFit = await relativePosition()
+    return Math.max(...afterFit.map((coordinate, index) => Math.abs(coordinate - beforePan[index])))
+  }).toBeLessThanOrEqual(1)
   await page.setViewportSize({ width: 540, height: 900 })
   await expect.poll(() => map.evaluate(element => element.clientWidth)).toBeLessThan(540)
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)

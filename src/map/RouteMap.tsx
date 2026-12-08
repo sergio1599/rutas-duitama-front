@@ -29,18 +29,19 @@ export function RouteMap({ route, plannerOverlay, onPick = () => {}, basemap, ap
             <span>Buseta {'first' in alternative ? alternative.first.route_code : alternative.route_code}</span>
             {'second' in alternative && <span data-leg="bus-two">Buseta {alternative.second.route_code}</span>}
           </div>
-          : isPlanner ? 'Duitama, Boyacá' : route ? `${route.from} → ${route.to}` : 'Sin recorrido para mostrar.'}
+          : isPlanner ? <span className={styles.mapLocation}>Boyacá, Colombia</span> : route ? `${route.from} → ${route.to}` : 'Sin recorrido para mostrar.'}
       </div>
       <div className={styles.toolbarActions}>
         {alternative && <a className={styles.resultsLink} href="#alternativas">Ver alternativas</a>}
         {(alternative || !isPlanner) && <Button className={styles.fit} size="2" variant="soft" type="button" disabled={!positions} onClick={() => setFitRequest(value => value + 1)}>
+          <span className={styles.fitMark} aria-hidden="true" />
           {isPlanner ? 'Ver viaje completo' : 'Ver recorrido completo'}
         </Button>}
       </div>
     </div>
     <MapContainer center={[5.825, -73.035]} zoom={13} className={styles.map} scrollWheelZoom={false}>
       <TileLayerStatus key={`${appearance}:${basemap.url}`} basemap={basemap} />
-      {!plannerOverlay && positions && <Polyline className="historical-line" positions={positions} pathOptions={{ color: '#0f766e', weight: 5, opacity: 1 }} />}
+      {!plannerOverlay && positions && <Polyline className="historical-line" positions={positions} pathOptions={{ weight: 5, opacity: 1 }} />}
       {plannerOverlay && <PlannerLayers overlay={plannerOverlay} onPick={onPick} />}
       {plannerOverlay?.picking && <MapPickControl picking={plannerOverlay.picking} onPick={onPick} />}
       <MapEffects positions={positions} fitRequest={fitRequest} />
