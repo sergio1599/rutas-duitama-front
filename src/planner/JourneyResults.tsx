@@ -37,7 +37,7 @@ export function JourneyResults({ planner, onSelect }: { planner: Planner; onSele
   const message = state.status === 'loading' ? 'Buscando viajes…'
     : state.status === 'error' ? state.message
     : state.status === 'ready' ? outcomes[state.result.outcome]
-    : 'Confirma origen y destino para buscar.'
+    : 'Elige el origen y el destino para buscar.'
   const options = state.status === 'ready' ? state.result.alternatives : []
 
   return <section className={styles.results} aria-label="Resultados del viaje" data-has-options={options.length > 0}>

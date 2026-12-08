@@ -206,7 +206,7 @@ test('stale_response_no_layers', async ({ page }) => {
   await page.getByRole('combobox', { name: 'Origen', exact: true }).fill('Origen ejemplo')
   release()
   await completed
-  await expect(page.getByRole('region', { name: 'Resultados del viaje' })).toContainText('Confirma origen y destino')
+  await expect(page.getByRole('region', { name: 'Resultados del viaje' })).toContainText('Elige el origen y el destino')
   await expect(paths(page)).toHaveCount(0)
   await expect(page.locator('.leaflet-marker-icon')).toHaveCount(1)
   await stableMap(page)
