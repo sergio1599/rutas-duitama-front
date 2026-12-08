@@ -27,8 +27,9 @@ try {
   await page.getByRole('button', {name: 'Planear viaje', exact: true}).click()
   if (injected) {
     for (const endpoint of ['Origen', 'Destino']) {
-      await page.getByRole('combobox', {name: endpoint, exact: true}).fill(`${endpoint} público`)
-      await page.getByRole('option', {name: `${endpoint} público`, exact: true}).click()
+      const label = `${endpoint} transbordo`
+      await page.getByRole('combobox', {name: endpoint, exact: true}).fill(label)
+      await page.getByRole('option', {name: label, exact: true}).click()
       await page.getByRole('button', {name: `Confirmar ${endpoint.toLowerCase()}`, exact: true}).click()
     }
   } else {
@@ -52,21 +53,43 @@ try {
     await page.getByRole('button', {name: 'Intercambiar origen y destino', exact: true}).click()
     await page.getByLabel('Caminata máxima por extremo').selectOption('300')
   }
-  const pending = page.waitForResponse(response => response.url().includes('/journeys/direct'), {timeout: 35000})
-  await page.getByRole('button', {name: 'Buscar viaje directo', exact: true}).click()
+  const pending = page.waitForResponse(response => response.url().endsWith('/journeys/options'), {timeout: 35000})
+  const start = performance.now()
+  await page.getByRole('button', {name: 'Buscar viajes', exact: true}).click()
   const response = await pending
-  summary.directStatus = response.status()
+  summary.optionsStatus = response.status()
   const body = await response.json()
+  summary.latencyMs = Math.round(performance.now() - start)
   summary.outcome = body.outcome ?? body.code
   summary.alternativeCount = body.alternatives?.length ?? 0
-  if (body.outcome === 'ready') {
-    await page.locator('.leaflet-overlay-pane path.planner-leg').first().waitFor({state: 'attached'})
-    summary.drawnLegs = await page.locator('.leaflet-overlay-pane path.planner-leg').count()
-    assert.equal(summary.drawnLegs, 3)
-  }
-  assert.equal(summary.directStatus, 200)
-  assert.equal(summary.outcome, 'ready')
+  summary.transferCount = body.alternatives?.filter(option => option.kind === 'transfer').length ?? 0
+  assert.equal(summary.optionsStatus, 200)
   assert.equal(body.operational_validity, 'unverified')
+  if (injected) {
+    assert.equal(summary.outcome, 'ready')
+    assert.ok(summary.transferCount > 0, 'Expected a transfer for the injected reference pair')
+  }
+  if (body.outcome === 'ready') {
+    const results = page.getByRole('region', {name: 'Resultados del viaje'})
+    const paths = page.locator('.leaflet-overlay-pane path.planner-leg')
+    const transferIndex = body.alternatives.findIndex(option => option.kind === 'transfer')
+    const selectedIndex = transferIndex < 0 ? 0 : transferIndex
+    const button = results.getByRole('listitem').nth(selectedIndex).getByRole('button')
+    await button.click()
+    assert.equal(await button.getAttribute('aria-pressed'), 'true')
+    const legCount = transferIndex < 0 ? 3 : 5
+    await paths.nth(legCount - 1).waitFor({state: 'attached'})
+    summary.drawnLegs = await paths.count()
+    assert.equal(summary.drawnLegs, legCount)
+    if (transferIndex >= 0) {
+      const { first, second } = body.alternatives[transferIndex]
+      await page.getByRole('button', {name: `Descenso para transbordar de la ruta ${first.route_code}`, exact: true}).waitFor()
+      await page.getByRole('button', {name: `Abordaje de transbordo en la ruta ${second.route_code}`, exact: true}).waitFor()
+    }
+  } else {
+    assert.equal(summary.outcome, 'no_journey')
+    await page.getByRole('status').filter({hasText: 'No se encontró un viaje'}).waitFor()
+  }
   console.log(JSON.stringify(summary, null, 2))
 } finally {
   await browser.close()

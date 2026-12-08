@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
 import examples from '../../docs/contracts/direct-planner-v1/examples.json'
-import { parsePlanResult, parsePlacesResult, searchPlaces } from './client'
+import { mixedOptions } from '../test/journeyFixtures'
+import { parseJourneyOptions, parsePlanResult, parsePlacesResult, searchPlaces } from './client'
 afterEach(() => vi.unstubAllGlobals())
 describe('planner boundary', () => {
   it('accepts the canonical backend response', () => expect(parsePlanResult(examples.direct_responses[0], examples.direct_request).alternatives).toHaveLength(1))
@@ -19,6 +20,28 @@ describe('planner boundary', () => {
   it('sanitizes provider errors', async () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({message:'secret address key'}), {status:503}))
     await expect(searchPlaces('Parque', new AbortController().signal)).rejects.toThrow('Proveedor no disponible')
+  })
+})
+describe('combined journey options', () => {
+  it('preserves the backend order of mixed results', () => {
+    const mixed = mixedOptions()
+    const body = { ...mixed, alternatives: [...mixed.alternatives].reverse() }
+    expect(parseJourneyOptions(body, examples.direct_request)).toEqual(body)
+  })
+
+  it.each([
+    ['wrong leg order', (body: ReturnType<typeof mixedOptions>) => { body.alternatives[1].legs[2].kind = 'bus' }],
+    ['transfer walk over 300 m', (body: ReturnType<typeof mixedOptions>) => { body.alternatives[1].legs[2].distance_m = 301 }],
+    ['middle walk unrelated to first alighting', (body: ReturnType<typeof mixedOptions>) => { body.alternatives[1].legs[2].geometry.coordinates[0][0] += 0.001 }],
+    ['first boarding gap over 15 m', (body: ReturnType<typeof mixedOptions>) => { body.alternatives[1].first.boarding.gap_m = 15.1 }],
+    ['gap inconsistent with the provider endpoint', (body: ReturnType<typeof mixedOptions>) => { body.alternatives[1].first.boarding.gap_m = 1 }],
+    ['bus distance inconsistent with the section', (body: ReturnType<typeof mixedOptions>) => { body.alternatives[1].legs[3].distance_m += 1 }],
+    ['catalog hash mismatch', (body: ReturnType<typeof mixedOptions>) => { body.catalog.sha256 = '0'.repeat(64) }],
+    ['second pattern geometry mismatch', (body: ReturnType<typeof mixedOptions>) => { body.alternatives[1].legs[3].provenance.geometry_sha256 = '0'.repeat(64) }],
+  ] as const)('rejects %s', (_, corrupt) => {
+    const body = mixedOptions()
+    corrupt(body)
+    expect(() => parseJourneyOptions(body, examples.direct_request)).toThrow(/incompatible/)
   })
 })
 it.each(['root', 'catalog', 'alternative', 'suggested', 'position', 'point', 'endpoint', 'leg', 'geometry', 'bus provenance', 'walk provenance'])('rejects unexpected properties on %s', level => {

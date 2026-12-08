@@ -1,7 +1,9 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import examples from '../../docs/contracts/direct-planner-v1/examples.json'
+import { directOptions } from '../test/journeyFixtures'
 import { usePlanner } from './usePlanner'
+const options = directOptions()
 afterEach(() => vi.unstubAllGlobals())
 it('labels a map point approximately while preserving its chosen coordinates and journey state', async () => {
  vi.stubGlobal('fetch',async()=>new Response(JSON.stringify({schema_version:1,label:'Calle ejemplo',approximate:true})))
@@ -41,7 +43,7 @@ it('swap aborts both reverse labels and preserves swapped original points', asyn
 })
 it('a late optional label preserves the completed journey and selected alternative', async () => {
  let respond!:(r:Response)=>void
- vi.stubGlobal('fetch',(url:string)=>url.endsWith('/places/reverse') ? new Promise<Response>(resolve=>{respond=resolve}) : Promise.resolve(new Response(JSON.stringify(examples.direct_responses[0]))))
+ vi.stubGlobal('fetch',(url:string)=>url.endsWith('/places/reverse') ? new Promise<Response>(resolve=>{respond=resolve}) : Promise.resolve(new Response(JSON.stringify(options), { status: url.endsWith('/journeys/options') ? 200 : 404 })))
  const {result}=renderHook(()=>usePlanner())
  act(()=>{result.current.choose('origin',{id:'map-origin',label:'Punto seleccionado',point:examples.direct_request.origin});result.current.choose('destination',{id:'d',label:'Destino',point:examples.direct_request.destination})})
  await act(async()=>result.current.plan())
@@ -49,7 +51,7 @@ it('a late optional label preserves the completed journey and selected alternati
  await act(async()=>respond(new Response(JSON.stringify({schema_version:1,label:'Calle ejemplo',approximate:true}))))
  expect(result.current.state.status).toBe('ready')
  expect(result.current.state.selectedId).toBe(journey.selectedId)
- expect(result.current.state.status==='ready' && result.current.state.result).toEqual(examples.direct_responses[0])
+ expect(result.current.state.status==='ready' && result.current.state.result).toEqual(options)
  expect(result.current.state.origin.chosen?.point).toEqual(examples.direct_request.origin)
 })
 it('unmount aborts a pending suggestion and optional reverse lookup', () => {
@@ -83,7 +85,7 @@ it('cancels a journey when the same origin is edited away and restored', async (
  act(()=>result.current.edit('origin','Other'))
  act(()=>result.current.choose('origin',{id:'o',label:'Origin',point:examples.direct_request.origin}))
  expect(signal?.aborted).toBe(true)
- await act(async()=>respond(new Response(JSON.stringify(examples.direct_responses[0]))))
+ await act(async()=>respond(new Response(JSON.stringify(options))))
  expect(result.current.state.status).toBe('idle');expect(result.current.state.destination.chosen?.id).toBe('d')
 })
 it('cancel and swap prevent late journey restoration', async () => {
@@ -93,10 +95,10 @@ it('cancel and swap prevent late journey restoration', async () => {
  act(()=>{result.current.choose('origin',{id:'o',label:'Origin',point:examples.direct_request.origin});result.current.choose('destination',{id:'d',label:'Destination',point:examples.direct_request.destination})})
  act(()=>{void result.current.plan()});act(()=>result.current.cancel())
  expect(pending[0].signal.aborted).toBe(true)
- await act(async()=>pending[0].respond(new Response(JSON.stringify(examples.direct_responses[0]))))
+ await act(async()=>pending[0].respond(new Response(JSON.stringify(options))))
  act(()=>{void result.current.plan()});act(()=>result.current.swap())
  expect(pending[1].signal.aborted).toBe(true)
- await act(async()=>pending[1].respond(new Response(JSON.stringify(examples.direct_responses[0]))))
+ await act(async()=>pending[1].respond(new Response(JSON.stringify(options))))
  expect(result.current.state.status).toBe('idle');expect(result.current.state.origin.chosen?.id).toBe('d')
 })
 it('editing origin preserves an independent destination search and confirmed origin remains absent', async () => {

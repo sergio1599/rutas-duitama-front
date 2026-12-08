@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { DirectQuery, PlanResult } from '../src/planner/types'
+import { directOptions, mixedOptions } from '../src/test/journeyFixtures'
 
 const examples: { direct_request: DirectQuery; direct_responses: PlanResult[] } = JSON.parse(readFileSync('docs/contracts/direct-planner-v1/examples.json', 'utf8'))
 
@@ -23,7 +24,7 @@ const test = base.extend<{ isolatedNetwork: void }>({
           return route.fulfill({ json: { schema_version: 1, places: [{ id: query, label: query, point: query === 'Origen ejemplo' ? origin : destination }] } })
         }
         if (url.pathname.endsWith('/places/reverse')) return route.fulfill({ json: {schema_version:1,label:null,approximate:true} })
-        if (url.pathname.endsWith('/journeys/direct')) return route.fulfill({ json: journey(route.request().postDataJSON()) })
+        if (url.pathname.endsWith('/journeys/options')) return route.fulfill({ json: directOptions(journey(route.request().postDataJSON())) })
       }
       unexpected.push(url.href)
       return route.abort('blockedbyclient')
@@ -68,7 +69,7 @@ async function confirm(page: Page) {
 }
 
 async function plan(page: Page) {
-  await page.getByRole('button', { name: 'Buscar viaje directo', exact: true }).click()
+  await page.getByRole('button', { name: 'Buscar viajes', exact: true }).click()
   await expect(paths(page)).toHaveCount(3)
 }
 
@@ -87,7 +88,7 @@ test('suggestion_keyboard_selection_needs_confirmation', async ({page}, info) =>
   await input.press('ArrowDown')
   await input.press('Enter')
   await expect(page.getByRole('button',{name:'Confirmar origen',exact:true})).toBeEnabled()
-  await expect(page.getByRole('button',{name:'Buscar viaje directo',exact:true})).toBeDisabled()
+  await expect(page.getByRole('button',{name:'Buscar viajes',exact:true})).toBeDisabled()
   await expect(page.locator('.leaflet-marker-icon')).toHaveCount(0)
   await page.getByRole('button',{name:'Confirmar origen',exact:true}).click()
   await expect(page.locator('.leaflet-marker-icon')).toHaveCount(1)
@@ -140,12 +141,48 @@ test('map_pick_and_interchange', async ({ page }) => {
   await stableMap(page)
 })
 
+test('selecting an option with a transfer draws distinct bus legs and shows both transfer stops', async ({ page }) => {
+  await page.route('**/api/v1/journeys/options', route => route.fulfill({ json: mixedOptions(journey()) }))
+  await start(page)
+  await confirm(page)
+  await page.getByRole('button', { name: 'Buscar viajes', exact: true }).click()
+  const results = page.getByRole('region', { name: 'Resultados del viaje' })
+  const transfer = results.getByRole('button', { name: /Ruta A1.*Ruta A2/ })
+  const direct = results.getByRole('button', { name: 'Ruta A1 · Tundama · sentido 1', exact: true })
+  await expect(results.getByRole('listitem').first()).toContainText('0 transbordos')
+  await expect(direct).toHaveAttribute('aria-pressed', 'true')
+  await transfer.click()
+  await expect(transfer).toHaveAttribute('aria-pressed', 'true')
+  await expect(results).toContainText('1 transbordo')
+  await expect(results).toContainText('Transbordo a pie 8 m')
+  await expect(paths(page)).toHaveCount(5)
+  for (const index of [0, 2, 4]) await expect(paths(page).nth(index)).toHaveAttribute('stroke-dasharray', '7 7')
+  await expect(paths(page).nth(1)).not.toHaveAttribute('stroke-dasharray')
+  await expect(paths(page).nth(3)).not.toHaveAttribute('stroke-dasharray')
+  await expect(paths(page).nth(3)).not.toHaveAttribute('stroke', (await paths(page).nth(1).getAttribute('stroke'))!)
+  const dropOff = page.getByRole('button', { name: 'Descenso para transbordar de la ruta A1' })
+  const pickup = page.getByRole('button', { name: 'Abordaje de transbordo en la ruta A2' })
+  await dropOff.focus()
+  await expect(dropOff).toBeFocused()
+  await pickup.focus()
+  await expect(pickup).toBeFocused()
+  await direct.click()
+  await expect(paths(page)).toHaveCount(3)
+  await expect(dropOff).toHaveCount(0)
+  await transfer.click()
+  await expect(paths(page)).toHaveCount(5)
+  await page.getByRole('combobox', { name: 'Origen', exact: true }).fill('Origen editado')
+  await expect(paths(page)).toHaveCount(0)
+  await expect(pickup).toHaveCount(0)
+  await stableMap(page)
+})
+
 test('geolocation_denied', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition: (_success: unknown, error: (e: unknown) => void) => error({ code: 1 }) } }))
   await start(page)
   await page.getByRole('button', { name: 'Usar mi ubicación como origen' }).click()
   await expect(page.getByText('No se pudo obtener tu ubicación.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Buscar viaje directo', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Buscar viajes', exact: true })).toBeDisabled()
   await expect(paths(page)).toHaveCount(0)
   await confirm(page)
   await plan(page)
@@ -160,10 +197,10 @@ test('stale_response_no_layers', async ({ page }) => {
   const requested = new Promise<void>(resolve => { started = resolve })
   let delivered!: () => void
   const completed = new Promise<void>(resolve => { delivered = resolve })
-  await page.route('**/api/v1/journeys/direct', async route => { started(); await held; await route.fulfill({ json: journey(route.request().postDataJSON()) }); delivered() })
+  await page.route('**/api/v1/journeys/options', async route => { started(); await held; await route.fulfill({ json: mixedOptions(journey()) }); delivered() })
   await start(page)
   await confirm(page)
-  await page.getByRole('button', { name: 'Buscar viaje directo', exact: true }).click()
+  await page.getByRole('button', { name: 'Buscar viajes', exact: true }).click()
   await requested
   await page.getByRole('button', { name: 'Cancelar búsqueda' }).click()
   await page.getByRole('combobox', { name: 'Origen', exact: true }).fill('Cambio B')
@@ -177,10 +214,10 @@ test('stale_response_no_layers', async ({ page }) => {
 })
 
 test('api_failure_explorer_still_works', async ({ page }) => {
-  await page.route('**/api/v1/journeys/direct', route => route.fulfill({ status: 503, json: { message: 'secret key private address' } }))
+  await page.route('**/api/v1/journeys/options', route => route.fulfill({ status: 503, json: { message: 'secret key private address' } }))
   await start(page)
   await confirm(page)
-  await page.getByRole('button', { name: 'Buscar viaje directo', exact: true }).click()
+  await page.getByRole('button', { name: 'Buscar viajes', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Resultados del viaje' })).toContainText('Proveedor no disponible')
   await expect(page.locator('body')).not.toContainText('secret key')
   await expect(paths(page)).toHaveCount(0)
@@ -192,10 +229,10 @@ test('api_failure_explorer_still_works', async ({ page }) => {
 })
 
 test('unknown_access_gaps_not_drawn_as_walk', async ({ page }) => {
-  await page.route('**/api/v1/journeys/direct', route => {
+  await page.route('**/api/v1/journeys/options', route => {
     const result = journey(route.request().postDataJSON(), true)
     result.search_limited = result.provider_incomplete = true
-    return route.fulfill({ json: result })
+    return route.fulfill({ json: directOptions(result) })
   })
   await start(page)
   await confirm(page)

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import examples from '../../docs/contracts/direct-planner-v1/examples.json'
 import history from '../../docs/contracts/direct-planner-v1/historical-examples.json'
 import openapi from '../../docs/contracts/direct-planner-v1/openapi.json'
-import { parsePlanResult, parsePlacesResult, parseReverseResult } from './client'
+import options from '../../docs/contracts/direct-planner-v1/options-examples.json'
+import { parseJourneyOptions, parsePlanResult, parsePlacesResult, parseReverseResult } from './client'
 
 describe('shared backend wire contract', () => {
   it.each(examples.reverse_responses)('accepts approximate or absent nearby labels', body => {
@@ -12,6 +13,9 @@ describe('shared backend wire contract', () => {
   })
   it.each(examples.direct_responses)('accepts the documented $outcome service outcome', body => {
     expect(parsePlanResult(body, examples.direct_request)).toEqual(body)
+  })
+  it.each(options.options_responses)('accepts the documented combined $outcome outcome', body => {
+    expect(parseJourneyOptions(body, options.options_request)).toEqual(body)
   })
   it('accepts places and documents strict schemas and service errors', () => {
     expect(parsePlacesResult(examples.places_response)).toEqual(examples.places_response)

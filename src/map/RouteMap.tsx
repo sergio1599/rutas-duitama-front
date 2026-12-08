@@ -19,7 +19,7 @@ export function RouteMap({ route, plannerOverlay, onPick = () => {} }: { route: 
     : route?.positions.map(([lat, lng]): [number, number] => [lat, lng]) ?? null, [route, alternative, isPlanner])
   return <>
     <div className={styles.toolbar}>
-      <p className={styles.caption}><strong>{plannerOverlay ? 'Viaje directo sugerido' : route ? `${route.id} · Recorrido histórico` : 'Recorrido histórico'}</strong>{plannerOverlay ? plannerOverlay.picking ? 'Toca el mapa o muévelo con las flechas y confirma su centro.' : 'Caminatas discontinuas · buseta en línea continua.' : route ? `${route.from} → ${route.to}` : 'Sin recorrido para mostrar.'}</p>
+      <p className={styles.caption}><strong>{plannerOverlay ? 'Viaje sugerido' : route ? `${route.id} · Recorrido histórico` : 'Recorrido histórico'}</strong>{plannerOverlay ? plannerOverlay.picking ? 'Toca el mapa o muévelo con las flechas y confirma su centro.' : 'Caminatas discontinuas · busetas en líneas continuas.' : route ? `${route.from} → ${route.to}` : 'Sin recorrido para mostrar.'}</p>
       <button className={styles.fit} type="button" disabled={!positions} onClick={() => setFitRequest(value => value + 1)}>{plannerOverlay ? 'Ver viaje completo' : 'Ver recorrido completo'}</button>
     </div>
     <MapContainer center={[5.825, -73.035]} zoom={13} className={styles.map} scrollWheelZoom={false}>
