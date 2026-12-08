@@ -9,9 +9,10 @@ import { PlannerLayers } from './PlannerLayers'
 import type { PlannerOverlay } from './PlannerLayers'
 import type { Point } from '../planner/types'
 import { TileLayerStatus } from './TileLayerStatus'
+import type { Basemap, MapAppearance } from './config'
 import styles from '../components/RouteViewport.module.css'
 
-export function RouteMap({ route, plannerOverlay, onPick = () => {} }: { route: HistoricalRoute | null; plannerOverlay?: PlannerOverlay; onPick?: (point: Point) => void }): ReactElement {
+export function RouteMap({ route, plannerOverlay, onPick = () => {}, basemap, appearance }: { route: HistoricalRoute | null; basemap: Basemap; appearance: MapAppearance; plannerOverlay?: PlannerOverlay; onPick?: (point: Point) => void }): ReactElement {
   const [fitRequest, setFitRequest] = useState(0)
   const isPlanner = plannerOverlay !== undefined
   const alternative = plannerOverlay?.alternative
@@ -38,7 +39,7 @@ export function RouteMap({ route, plannerOverlay, onPick = () => {} }: { route: 
       </div>
     </div>
     <MapContainer center={[5.825, -73.035]} zoom={13} className={styles.map} scrollWheelZoom={false}>
-      <TileLayerStatus />
+      <TileLayerStatus key={`${appearance}:${basemap.url}`} basemap={basemap} />
       {!plannerOverlay && positions && <Polyline className="historical-line" positions={positions} pathOptions={{ color: '#0f766e', weight: 5, opacity: 1 }} />}
       {plannerOverlay && <PlannerLayers overlay={plannerOverlay} onPick={onPick} />}
       {plannerOverlay?.picking && <MapPickControl picking={plannerOverlay.picking} onPick={onPick} />}

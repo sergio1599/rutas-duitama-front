@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
 import { TileLayer } from 'react-leaflet'
-import { TILE_ATTRIBUTION, TILE_URL } from './config'
+import type { Basemap } from './config'
 import styles from '../components/RouteViewport.module.css'
 
-export function TileLayerStatus() {
+export function TileLayerStatus({ basemap }: { basemap: Basemap }) {
   const [unavailable, setUnavailable] = useState(false)
   const batchFailed = useRef(false)
   const batchLoaded = useRef(false)
@@ -14,7 +14,7 @@ export function TileLayerStatus() {
     load: () => { if (batchLoaded.current && !batchFailed.current) setUnavailable(false) },
   }), [])
   return <>
-    <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} eventHandlers={handlers} />
+    <TileLayer url={basemap.url} attribution={basemap.attribution} eventHandlers={handlers} />
     {unavailable && <p role="note" className={styles.tileNotice}>Fondo del mapa no disponible. El recorrido histórico y su detalle siguen disponibles.</p>}
   </>
 }

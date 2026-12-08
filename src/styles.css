@@ -78,6 +78,7 @@ button:disabled { cursor: default; }
 .radix-themes button { -webkit-tap-highlight-color: transparent; }
 
 .leaflet-container .leaflet-tile-pane { filter: var(--map-tile-filter); }
+[data-basemap='carto'] .leaflet-container .leaflet-tile-pane { filter: none; }
 .leaflet-container .leaflet-bar,
 .leaflet-container .leaflet-tooltip { border-color: var(--control-border); }
 .leaflet-container .leaflet-bar a,
