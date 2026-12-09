@@ -22,14 +22,23 @@ describe('planner boundary', () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({message:'secret address key'}), {status:503}))
     await expect(searchPlaces('Parque', new AbortController().signal)).rejects.toThrow('En el mapa')
   })
-  it('returns only matching local landmarks when the search service is unreachable', async () => {
-    vi.stubGlobal('fetch', async () => { throw new TypeError('Network error') })
+  it('retries the original address after a temporary service failure', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(examples.places_response)))
+    vi.stubGlobal('fetch', fetch)
     const signal = new AbortController().signal
-    await expect(searchPlaces('Éxi', signal)).resolves.toMatchObject({places: [{id: 'local-exito'}]})
-    await expect(searchPlaces('nuevo term', signal)).resolves.toMatchObject({places: [{id: 'local-terminal'}]})
-    await expect(searchPlaces('Terminal Antiguo', signal)).rejects.toThrow('En el mapa')
+    await expect(searchPlaces('Carrera 18 # 12-45', signal)).resolves.toEqual(examples.places_response)
+    expect(fetch.mock.calls.map(([, request]) => JSON.parse(request.body).query))
+      .toEqual(['Carrera 18 # 12-45', 'Carrera 18 # 12-45'])
   })
-  it('does not return fallback places for a cancelled search', async () => {
+  it('does not retry or substitute results when the service reaches its quota', async () => {
+    const fetch = vi.fn(async () => new Response(null, { status: 429 }))
+    vi.stubGlobal('fetch', fetch)
+    await expect(searchPlaces('Éxito', new AbortController().signal)).rejects.toThrow('En el mapa')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+  it('does not retry a cancelled search', async () => {
     const controller = new AbortController()
     const abort = new DOMException('Cancelled', 'AbortError')
     vi.stubGlobal('fetch', async () => { controller.abort(); throw abort })

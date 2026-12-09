@@ -2,7 +2,10 @@ import manifest from '../../public/data/catalog/manifest.json'
 import catalog from '../../public/data/catalog/catalog.json'
 import type { DirectQuery, JourneyOptionsResult, PlanResult, PlacesResult, Point, SuggestedPoint } from './types'
 
-export class PlannerError extends Error { override name = 'PlannerError' }
+export class PlannerError extends Error {
+  override name = 'PlannerError'
+  constructor(message: string, readonly retryable = false) { super(message) }
+}
 function invalid(): never { throw new PlannerError('Respuesta incompatible del planificador.') }
 function obj(value: unknown, keys: string[]): Record<string, unknown> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) invalid()
@@ -207,35 +210,28 @@ async function post(path: string, body: unknown, signal: AbortSignal): Promise<u
       throw new PlannerError(`${service} alcanzó su límite de solicitudes. Intenta más tarde.`)
     }
     if (!response.ok) {
-      throw new PlannerError(response.status === 422 ? 'Entrada inválida.' : response.status === 504 ? 'La búsqueda agotó el plazo.' : 'Proveedor no disponible. Intenta de nuevo; el explorador sigue disponible.')
+      throw new PlannerError(response.status === 422 ? 'Entrada inválida.' : response.status === 504 ? 'La búsqueda agotó el plazo.' : 'Proveedor no disponible. Intenta de nuevo; el explorador sigue disponible.', [502, 503, 504].includes(response.status))
     }
     return await response.json()
   } catch (error) {
     if (signal.aborted || (error instanceof Error && (error.name === 'AbortError' || error instanceof PlannerError))) throw error
-    throw new PlannerError('No se pudo conectar con el planificador. El explorador sigue disponible.')
+    throw new PlannerError('No se pudo conectar con el planificador. El explorador sigue disponible.', error instanceof TypeError)
   }
 }
 export async function searchPlaces(query: string, signal: AbortSignal): Promise<PlacesResult> {
   const text = query.trim()
   if (text.length < 3 || text.length > 120) throw new PlannerError('Escribe entre 3 y 120 caracteres.')
-  try {
-    const searchSignal = AbortSignal.any([signal, AbortSignal.timeout(10000)])
-    return parsePlacesResult(await post('places/search', {query: text}, searchSignal))
-  } catch (error) {
-    if (signal.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
-    const normalized = text.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/\s+/g, ' ')
-    const places = localPlaces.filter(({ aliases }) => aliases.some(alias => alias.startsWith(normalized)))
-      .map(({ place }) => place)
-    if (places.length) return {schema_version: 1, places}
-    throw new PlannerError('No pudimos buscar este lugar. Escríbelo de nuevo o elige un punto con «En el mapa».')
+  const searchSignal = AbortSignal.any([signal, AbortSignal.timeout(25000)])
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return parsePlacesResult(await post('places/search', {query: text}, searchSignal))
+    } catch (error) {
+      if (signal.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
+      if (attempt === 0 && !searchSignal.aborted && error instanceof PlannerError && error.retryable) continue
+      throw new PlannerError('No pudimos completar la búsqueda. Vuelve a intentarlo o elige un punto con «En el mapa».')
+    }
   }
 }
-
-// Public landmarks verified against the provider; these points are not bus stops.
-const localPlaces = [
-  {aliases: ['exito', 'exito duitama'], place: {id: 'local-exito', label: 'Éxito · Duitama', point: {lat: 5.82612, lon: -73.033309}}},
-  {aliases: ['nuevo terminal', 'nuevo terminal duitama', 'terminal de transportes de duitama'], place: {id: 'local-terminal', label: 'Terminal de Transportes de Duitama', point: {lat: 5.807598, lon: -73.032161}}},
-]
 export function parseReverseResult(input: unknown): {schema_version:1;label:string|null;approximate:true} {
   const r = obj(input,['schema_version','label','approximate'])
   if (r.schema_version !== 1 || r.approximate !== true) invalid()
