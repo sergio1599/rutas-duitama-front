@@ -75,7 +75,7 @@ export async function checkedJson(response: Response, context: string): Promise<
   }
 }
 export async function verifyHash(bytes: ArrayBuffer, expected: string, context: string): Promise<void> {
-  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes))
   const actual = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
   if (actual !== expected) throw new RouteDataError(`${context}: SHA256 no coincide`)
 }

@@ -20,7 +20,29 @@ describe('planner boundary', () => {
   })
   it('sanitizes provider errors', async () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({message:'secret address key'}), {status:503}))
-    await expect(searchPlaces('Parque', new AbortController().signal)).rejects.toThrow('Proveedor no disponible')
+    await expect(searchPlaces('Parque', new AbortController().signal)).rejects.toThrow('En el mapa')
+  })
+  it('retries the original address after a temporary service failure', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(examples.places_response)))
+    vi.stubGlobal('fetch', fetch)
+    const signal = new AbortController().signal
+    await expect(searchPlaces('Carrera 18 # 12-45', signal)).resolves.toEqual(examples.places_response)
+    expect(fetch.mock.calls.map(([, request]) => JSON.parse(request.body).query))
+      .toEqual(['Carrera 18 # 12-45', 'Carrera 18 # 12-45'])
+  })
+  it('does not retry or substitute results when the service reaches its quota', async () => {
+    const fetch = vi.fn(async () => new Response(null, { status: 429 }))
+    vi.stubGlobal('fetch', fetch)
+    await expect(searchPlaces('Éxito', new AbortController().signal)).rejects.toThrow('En el mapa')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+  it('does not retry a cancelled search', async () => {
+    const controller = new AbortController()
+    const abort = new DOMException('Cancelled', 'AbortError')
+    vi.stubGlobal('fetch', async () => { controller.abort(); throw abort })
+    await expect(searchPlaces('Éxito', controller.signal)).rejects.toBe(abort)
   })
 })
 describe('combined journey options', () => {
@@ -101,12 +123,12 @@ it.each(['root', 'place', 'point'])('rejects unexpected places properties on %s'
  Object.assign(objects[level], {unexpected: true})
  expect(() => parsePlacesResult(body)).toThrow('Respuesta incompatible')
 })
-it('rejects query endpoint snapping beyond 15 m', () => {
+it('rejects query endpoint snapping beyond 75 m', () => {
  const body = structuredClone(examples.direct_responses[0])
- body.alternatives[0].legs[0].geometry.coordinates[0][1] += 0.0002
+ body.alternatives[0].legs[0].geometry.coordinates[0][1] += 0.0008
  expect(() => parsePlanResult(body, examples.direct_request)).toThrow()
 })
-it('accepts provider snapping up to 15 m at the original query endpoints', () => {
- const body=structuredClone(examples.direct_responses[0]);body.alternatives[0].legs[0].geometry.coordinates[0][1]+=0.00005
+it('accepts provider snapping near a public landmark', () => {
+ const body=structuredClone(examples.direct_responses[0]);body.alternatives[0].legs[0].geometry.coordinates[0][1]+=0.00045
  expect(parsePlanResult(body,examples.direct_request).outcome).toBe('ready')
 })

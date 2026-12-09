@@ -29,7 +29,7 @@ export function usePlanner() {
   const s = current.current; if (!s.origin.chosen || !s.destination.chosen) return
   abort('journey');const controller = new AbortController(), id = ++serial.current; requests.current.journey = controller
   dispatch({type:'loading',id})
-  try { const result = await planJourneyOptions({origin:s.origin.chosen.point,destination:s.destination.chosen.point,max_walk_m:500},controller.signal); if (!controller.signal.aborted) dispatch({type:'ready',id,result}) }
+  try { const result = await planJourneyOptions({origin:s.origin.chosen.point,destination:s.destination.chosen.point,max_walk_m:800},controller.signal); if (!controller.signal.aborted) dispatch({type:'ready',id,result}) }
   catch(e) { if (!controller.signal.aborted) dispatch({type:'error',id,message:e instanceof Error ? e.message : 'No se pudo planear el viaje.'}) }
  }
  return {state,edit,choose,search,plan,cancel,swap:()=>{abort('origin');abort('destination');abort('journey');dispatch({type:'swap'})},select:(id:string)=>dispatch({type:'select',id})}

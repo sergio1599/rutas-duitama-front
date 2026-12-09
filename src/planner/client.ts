@@ -2,7 +2,10 @@ import manifest from '../../public/data/catalog/manifest.json'
 import catalog from '../../public/data/catalog/catalog.json'
 import type { DirectQuery, JourneyOptionsResult, PlanResult, PlacesResult, Point, SuggestedPoint } from './types'
 
-export class PlannerError extends Error { override name = 'PlannerError' }
+export class PlannerError extends Error {
+  override name = 'PlannerError'
+  constructor(message: string, readonly retryable = false) { super(message) }
+}
 function invalid(): never { throw new PlannerError('Respuesta incompatible del planificador.') }
 function obj(value: unknown, keys: string[]): Record<string, unknown> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) invalid()
@@ -90,6 +93,8 @@ function readLeg(value: unknown, kind: 'walk' | 'bus') {
   return { coordinates, distance: leg.distance_m, provenance: leg.provenance }
 }
 
+const placeSnapLimitM = 75
+
 function validateWalk(value: unknown, start: Point, end: Point, max: number, startTolerance = 0.12, endTolerance = 0.12) {
   const { coordinates, distance, provenance } = readLeg(value, 'walk')
   text(obj(provenance, ['provider']).provider)
@@ -115,9 +120,9 @@ function validateDirect(value: unknown, query: DirectQuery, seenPatterns: Set<st
   const section = readSection(a)
   if (seenPatterns.has(section.entry.id) || !Array.isArray(a.legs) || a.legs.length !== 3) invalid()
   seenPatterns.add(section.entry.id)
-  validateWalk(a.legs[0], query.origin, section.boarding.walking_endpoint, query.max_walk_m, 15)
+  validateWalk(a.legs[0], query.origin, section.boarding.walking_endpoint, query.max_walk_m, placeSnapLimitM)
   validateBus(a.legs[1], section)
-  validateWalk(a.legs[2], section.alighting.walking_endpoint, query.destination, query.max_walk_m, 0.12, 15)
+  validateWalk(a.legs[2], section.alighting.walking_endpoint, query.destination, query.max_walk_m, 0.12, placeSnapLimitM)
   return id
 }
 
@@ -139,11 +144,11 @@ function validateTransfer(value: unknown, query: DirectQuery) {
   const first = readSection(obj(a.first, sectionKeys))
   const second = readSection(obj(a.second, sectionKeys))
   if (first.entry.route_code === second.entry.route_code || !Array.isArray(a.legs) || a.legs.length !== 5) invalid()
-  validateWalk(a.legs[0], query.origin, first.boarding.walking_endpoint, query.max_walk_m, 15)
+  validateWalk(a.legs[0], query.origin, first.boarding.walking_endpoint, query.max_walk_m, placeSnapLimitM)
   validateTransferBus(a.legs[1], first)
   validateWalk(a.legs[2], first.alighting.walking_endpoint, second.boarding.walking_endpoint, 300)
   validateTransferBus(a.legs[3], second)
-  validateWalk(a.legs[4], second.alighting.walking_endpoint, query.destination, query.max_walk_m, 0.12, 15)
+  validateWalk(a.legs[4], second.alighting.walking_endpoint, query.destination, query.max_walk_m, 0.12, placeSnapLimitM)
   return id
 }
 
@@ -207,17 +212,27 @@ async function post(path: string, body: unknown, signal: AbortSignal): Promise<u
       throw new PlannerError(`${service} alcanzó su límite de solicitudes. Intenta más tarde.`)
     }
     if (!response.ok) {
-      throw new PlannerError(response.status === 422 ? 'Entrada inválida.' : response.status === 504 ? 'La búsqueda agotó el plazo.' : 'Proveedor no disponible. Intenta de nuevo; el explorador sigue disponible.')
+      throw new PlannerError(response.status === 422 ? 'Entrada inválida.' : response.status === 504 ? 'La búsqueda agotó el plazo.' : 'Proveedor no disponible. Intenta de nuevo; el explorador sigue disponible.', [502, 503, 504].includes(response.status))
     }
     return await response.json()
   } catch (error) {
-    if (error instanceof Error && (error.name === 'AbortError' || error instanceof PlannerError)) throw error
-    throw new PlannerError('No se pudo conectar con el planificador. El explorador sigue disponible.')
+    if (signal.aborted || (error instanceof Error && (error.name === 'AbortError' || error instanceof PlannerError))) throw error
+    throw new PlannerError('No se pudo conectar con el planificador. El explorador sigue disponible.', error instanceof TypeError)
   }
 }
 export async function searchPlaces(query: string, signal: AbortSignal): Promise<PlacesResult> {
-  if (query.trim().length < 3 || query.trim().length > 120) throw new PlannerError('Escribe entre 3 y 120 caracteres.')
-  return parsePlacesResult(await post('places/search', {query: query.trim()}, signal))
+  const text = query.trim()
+  if (text.length < 3 || text.length > 120) throw new PlannerError('Escribe entre 3 y 120 caracteres.')
+  const searchSignal = AbortSignal.any([signal, AbortSignal.timeout(25000)])
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return parsePlacesResult(await post('places/search', {query: text}, searchSignal))
+    } catch (error) {
+      if (signal.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
+      if (attempt === 0 && !searchSignal.aborted && error instanceof PlannerError && error.retryable) continue
+      throw new PlannerError('No pudimos completar la búsqueda. Vuelve a intentarlo o elige un punto con «En el mapa».')
+    }
+  }
 }
 export function parseReverseResult(input: unknown): {schema_version:1;label:string|null;approximate:true} {
   const r = obj(input,['schema_version','label','approximate'])
