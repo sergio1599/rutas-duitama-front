@@ -43,6 +43,12 @@ export default function App(): ReactElement {
   const alternative = selected ? optionJourney(selected) : null
   const summary = alternative && editingRequest !== planner.state.requestId
 
+  function openPlanner() {
+    setMenuOpen(false)
+    setMapOnly(false)
+    setMode('plan')
+  }
+
   function editSearch() {
     setMapOnly(false)
     setEditingRequest(planner.state.requestId)
@@ -84,7 +90,11 @@ export default function App(): ReactElement {
               <path d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
-          <a className={styles.brand} href={import.meta.env.BASE_URL}>
+          <a className={styles.brand} href={import.meta.env.BASE_URL} onClick={event => {
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+            event.preventDefault()
+            openPlanner()
+          }}>
             <span className={styles.brandMark} aria-hidden="true" />
             Rutas Duitama
           </a>
@@ -92,10 +102,8 @@ export default function App(): ReactElement {
           <div id="menu-movil" className={styles.headerMenu}>
           <nav className={styles.modes} aria-label="Modo de consulta">
             <button type="button" aria-pressed={mode === 'plan'} onClick={() => {
-              setMenuOpen(false)
               if (menuOpen) menuButton.current?.focus()
-              setMapOnly(false)
-              setMode('plan')
+              openPlanner()
             }}>
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="6" cy="5" r="2" /><circle cx="18" cy="19" r="2" />
