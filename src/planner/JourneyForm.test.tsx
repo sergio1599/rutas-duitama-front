@@ -131,3 +131,15 @@ it('dismissal does not hide new suggestions after a swap revision', async () => 
  await act(async()=>vi.advanceTimersByTime(400))
  expect(screen.getAllByRole('option',{name:'Ejemplo de lugar'})).toHaveLength(2)
 })
+
+it('keeps the origin editable when the device is outside Duitama coverage', () => {
+  vi.stubGlobal('navigator', { geolocation: {
+    getCurrentPosition: (success: PositionCallback) => {
+      success({ coords: { latitude: 4.71, longitude: -74.07 } } as GeolocationPosition)
+    },
+  } })
+  render(<Form />)
+  fireEvent.click(screen.getByRole('button', { name: 'Usar mi ubicación como origen' }))
+  expect(screen.getByText(/fuera de la cobertura de Duitama/)).toBeVisible()
+  expect(screen.getByLabelText('Origen')).toHaveValue('')
+})

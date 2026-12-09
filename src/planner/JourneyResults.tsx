@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { operatorFamily, operatorName } from '../data/routeOperators'
 import { optionJourney } from './types'
 import type { BusSection, JourneyOption } from './types'
@@ -33,23 +33,22 @@ function SectionDetails({ section }: { section: BusSection }) {
   </div>
 }
 
-function JourneyCard({ option, selected, select, onSelect }: {
+function JourneyCard({ option, selected, expanded, onToggle }: {
   option: JourneyOption
   selected: boolean
-  select: Planner['select']
-  onSelect?: () => void
+  expanded: boolean
+  onToggle: () => void
 }) {
   const walkId = useId()
+  const detailsId = useId()
   const journey = optionJourney(option)
   const sections = option.kind === 'transfer' ? [option.first, option.second] : [option.journey]
   const walkTotal = journey.legs.reduce((total, leg) => total + (leg.kind === 'walk' ? leg.distance_m : 0), 0)
 
-  return <li>
+  return <li data-journey-expanded={expanded}>
     <button type="button" className={styles.alternative} data-operator-family={option.kind === 'direct' ? operatorFamily(option.journey) : undefined}
-      aria-label={sections.map(routeLabel).join(' → ')} aria-pressed={selected} aria-describedby={walkId} onClick={event => {
-        select(journey.id)
-        if (event.detail > 0) onSelect?.()
-      }}>
+      aria-label={sections.map(routeLabel).join(' → ')} aria-pressed={selected} aria-describedby={walkId} aria-expanded={expanded}
+      aria-controls={expanded ? detailsId : undefined} onClick={onToggle}>
       <span className={styles.cardRoutes}>
         {sections.map(section => <span className={styles.cardRoute} key={section.pattern_id}>
           <span className={styles.routePill} data-operator-family={operatorFamily(section)}>{section.route_code}</span>
@@ -64,12 +63,46 @@ function JourneyCard({ option, selected, select, onSelect }: {
         <span className={styles.activeHint} aria-hidden="true">{selected && 'En el mapa'}</span>
       </span>
     </button>
+    {expanded && <div className={styles.activeTrip} id={detailsId}>
+      <h3>Tramos del viaje</h3>
+      <ol className={styles.legs} role="list" aria-label="Tramos en orden">
+        {journey.legs.map((leg, index) => {
+          const route = leg.kind === 'bus' ? sections[index === 3 ? 1 : 0] : null
+          const label = route ? `Buseta ${route.route_code}` : index === 0 ? 'Caminata de entrada' : index === 2 && option.kind === 'transfer' ? 'Transbordo a pie' : 'Caminata de salida'
+          return <li key={index} data-operator-family={route ? operatorFamily(route) : undefined} data-leg={leg.kind === 'walk' ? 'walk' : index === 1 ? 'bus-one' : 'bus-two'}>
+            <span>{label}{route && <small>{operatorName(route)} · sentido {route.direction}</small>}</span>
+            <strong>{distance(leg.distance_m)}</strong>
+          </li>
+        })}
+      </ol>
+      <details className={styles.stopDetails}>
+        <summary>Detalles de abordaje y descenso</summary>
+        {sections.map(section => <SectionDetails key={section.pattern_id} section={section} />)}
+        <p>El camino a pie puede empezar o terminar en una calle cercana al lugar elegido. La distancia mostrada corresponde al tramo dibujado en el mapa.</p>
+      </details>
+    </div>}
   </li>
 }
 
-export function JourneyResults({ planner, onSelect }: { planner: Planner; onSelect?: () => void }) {
+export function JourneyResults({ planner }: { planner: Planner }) {
   const { state } = planner
   const groupId = useId()
+  const resultsRef = useRef<HTMLElement>(null)
+  const [disclosure, setDisclosure] = useState<{ requestId: number; id: string | null }>()
+  const selectedId = state.status === 'ready' ? state.selectedId : null
+  const expandedId = disclosure?.requestId === state.requestId ? disclosure.id : selectedId
+
+  useEffect(() => {
+    if (!expandedId) return
+    const closeOutside = (event: MouseEvent) => {
+      if (event.target instanceof Node &&
+          !resultsRef.current?.contains(event.target)) {
+        setDisclosure({ requestId: state.requestId, id: null })
+      }
+    }
+    document.addEventListener('click', closeOutside, true)
+    return () => document.removeEventListener('click', closeOutside, true)
+  }, [expandedId, state.requestId])
   const message = state.status === 'loading' ? 'Buscando viajes…'
     : state.status === 'error' ? state.message
     : state.status === 'ready' ? state.result.outcome === 'no_journey' && (state.result.search_limited || state.result.provider_incomplete)
@@ -82,7 +115,7 @@ export function JourneyResults({ planner, onSelect }: { planner: Planner; onSele
     { kind: 'transfer', label: 'Con transbordo', options: options.filter(option => option.kind === 'transfer') },
   ].filter(group => group.options.length > 0)
 
-  return <section className={styles.results} data-status={state.status} aria-label="Resultados del viaje">
+  return <section ref={resultsRef} className={styles.results} data-status={state.status} aria-label="Resultados del viaje">
     <div className={styles.resultsHeader}>
       {options.length > 0 && <h2>Alternativas de viaje</h2>}
       <p className={styles.fieldMessage} role="status" aria-live="polite">{message || (options.length > 0 ? `${options.length} ${options.length === 1 ? 'alternativa disponible' : 'alternativas disponibles'}` : '')}</p>
@@ -100,34 +133,16 @@ export function JourneyResults({ planner, onSelect }: { planner: Planner; onSele
           <span className={styles.groupCount} aria-hidden="true">{group.options.length}</span>
         </div>
         <ul className={styles.alternatives} role="list" aria-labelledby={`${groupId}-${group.kind}`}>
-          {group.options.map(option => <JourneyCard key={optionJourney(option).id} option={option}
-            selected={state.selectedId === optionJourney(option).id} select={planner.select} onSelect={onSelect} />)}
+          {group.options.map(option => {
+            const id = optionJourney(option).id
+            return <JourneyCard key={id} option={option} selected={selectedId === id}
+              expanded={expandedId === id} onToggle={() => {
+                planner.select(id)
+                setDisclosure({ requestId: state.requestId, id: expandedId === id ? null : id })
+              }} />
+          })}
         </ul>
       </div>)}
-      {options.length > 0 && <>
-        {options.filter(option => optionJourney(option).id === state.selectedId).map(option => {
-          const journey = optionJourney(option)
-          const sections = option.kind === 'transfer' ? [option.first, option.second] : [option.journey]
-          return <div className={styles.activeTrip} key={journey.id}>
-            <h3>Tramos del viaje</h3>
-            <ol className={styles.legs} role="list" aria-label="Tramos en orden">
-              {journey.legs.map((leg, index) => {
-                const route = leg.kind === 'bus' ? sections[index === 3 ? 1 : 0] : null
-                const label = route ? `Buseta ${route.route_code}` : index === 0 ? 'Caminata de entrada' : index === 2 && option.kind === 'transfer' ? 'Transbordo a pie' : 'Caminata de salida'
-                return <li key={index} data-operator-family={route ? operatorFamily(route) : undefined} data-leg={leg.kind === 'walk' ? 'walk' : index === 1 ? 'bus-one' : 'bus-two'}>
-                  <span>{label}{route && <small>{operatorName(route)} · sentido {route.direction}</small>}</span>
-                  <strong>{distance(leg.distance_m)}</strong>
-                </li>
-              })}
-            </ol>
-            <details className={styles.stopDetails}>
-              <summary>Detalles de abordaje y descenso</summary>
-              {sections.map(section => <SectionDetails key={section.pattern_id} section={section} />)}
-              <p>El camino a pie puede empezar o terminar en una calle cercana al lugar elegido. La distancia mostrada corresponde al tramo dibujado en el mapa.</p>
-            </details>
-          </div>
-        })}
-      </>}
     </>}
   </section>
 }

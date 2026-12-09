@@ -281,10 +281,14 @@
   font-weight: 700;
 }
 
+[data-journey-expanded="true"] {
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background: var(--surface);
+}
+
 .activeTrip {
-  margin-block-start: 1rem;
-  padding-block-start: .875rem;
-  border-block-start: 1px solid var(--border);
+  padding: .75rem;
 }
 .activeTrip h3 { margin: 0 0 .375rem; }
 .legs { margin: 0; padding: 0; list-style: none; }
