@@ -89,7 +89,8 @@ it('switches CARTO styles and clears tile errors without disturbing the map or r
   const original = map
   const line = lines()[0]
   const positron = tileLayers()[0]
-  expect(positron.getTileUrl(tileCoordinates)).toMatch(/cartocdn\.com\/light_all\/.*\.png\?key=public%2Btest%26key$/)
+  expect(positron.getTileUrl(tileCoordinates)).toMatch(/cartocdn\.com\/light_nolabels\/.*\.png\?key=public%2Btest%26key$/)
+  expect(tileLayers()[1].getTileUrl(tileCoordinates)).toMatch(/cartocdn\.com\/light_only_labels\//)
   expect(screen.getByRole('link', { name: 'CARTO' })).toHaveAttribute('href', 'https://carto.com/attribution/')
   expect(screen.getByRole('link', { name: /OpenStreetMap/ })).toBeInTheDocument()
 
@@ -98,8 +99,9 @@ it('switches CARTO styles and clears tile errors without disturbing the map or r
   rerender(<RouteViewport route={route} appearance="dark" />)
   expect(map).toBe(original)
   expect(lines()).toEqual([line])
-  expect(tileLayers()).toHaveLength(1)
-  expect(tileLayers()[0].getTileUrl(tileCoordinates)).toMatch(/cartocdn\.com\/dark_all\//)
+  expect(tileLayers()).toHaveLength(2)
+  expect(tileLayers()[0].getTileUrl(tileCoordinates)).toMatch(/cartocdn\.com\/dark_nolabels\//)
+  expect(tileLayers()[1].getTileUrl(tileCoordinates)).toMatch(/cartocdn\.com\/dark_only_labels\//)
   expect(screen.getByRole('region')).toHaveAttribute('data-basemap', 'carto')
   expect(screen.queryByRole('note')).not.toBeInTheDocument()
 })

@@ -9,6 +9,7 @@ export interface Basemap {
   url: string
   attribution: string
   carto: boolean
+  labelsUrl?: string
 }
 
 export function getBasemap(appearance: MapAppearance): Basemap {
@@ -16,9 +17,11 @@ export function getBasemap(appearance: MapAppearance): Basemap {
   const key = import.meta.env.VITE_CARTO_BASEMAPS_KEY?.trim()
 
   if (!override && key) {
-    const style = appearance === 'dark' ? 'dark_all' : 'light_all'
+    const style = appearance === 'dark' ? 'dark_nolabels' : 'light_nolabels'
+    const tileUrl = (layer: string) => `https://basemaps.cartocdn.com/${layer}/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(key)}`
     return {
-      url: `https://basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(key)}`,
+      url: tileUrl(style),
+      labelsUrl: tileUrl(appearance === 'dark' ? 'dark_only_labels' : 'light_only_labels'),
       attribution: cartoAttribution,
       carto: true,
     }

@@ -27,6 +27,7 @@
   --focus: #2357d5;
   --map-ground: #e6edf5;
   --map-tile-filter: none;
+  --map-label-filter: brightness(.57);
   --route-one: #2255d6;
   --route-two: #b44622;
   --route-walk: #6540b4;
@@ -55,7 +56,8 @@
   --warning-border: #6a542e;
   --focus: #a1baff;
   --map-ground: #1c2a40;
-  --map-tile-filter: brightness(.54) saturate(.58) contrast(.88);
+  --map-tile-filter: brightness(.72) saturate(.65) contrast(.96);
+  --map-label-filter: brightness(2.4);
   --route-one: #94b3ff;
   --route-two: #ff9f85;
   --route-walk: #d5b6ff;
@@ -102,6 +104,7 @@ button:disabled { cursor: default; }
 
 .leaflet-container .leaflet-tile-pane { filter: var(--map-tile-filter); }
 [data-basemap='carto'] .leaflet-container .leaflet-tile-pane { filter: none; }
+.leaflet-container .map-contrast-labels { filter: var(--map-label-filter); pointer-events: none; }
 .leaflet-container .leaflet-bar,
 .leaflet-container .leaflet-tooltip { border-color: var(--control-border); }
 .leaflet-container .leaflet-bar a,
