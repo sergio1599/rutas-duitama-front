@@ -1,5 +1,5 @@
 :root {
-  --font-ui: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-ui: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
   font-family: var(--font-ui);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
