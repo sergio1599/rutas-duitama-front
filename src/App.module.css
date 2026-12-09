@@ -60,9 +60,6 @@
   place-items: center;
   width: 2.375rem;
   aspect-ratio: 1;
-  border-radius: var(--radius-control);
-  background: var(--solid);
-  color: var(--solid-ink);
 }
 
 .brandMark::before {
