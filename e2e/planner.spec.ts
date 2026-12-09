@@ -263,7 +263,7 @@ test('unknown_access_gaps_not_drawn_as_walk', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Descenso sugerido', exact: true })).toBeVisible()
   await expect(page.locator('.leaflet-marker-icon')).toHaveCount(4)
   await expect(results).toContainText('acceso y parada sin confirmar')
-  await expect(results).toContainText('no representa una caminata comprobada')
+  await expect(results).toContainText('La distancia mostrada corresponde al tramo dibujado en el mapa')
   await expect(results).toContainText('La búsqueda fue limitada')
   await expect(results).toContainText('no pudo comprobar todas las caminatas')
   // Independent SVG endpoint check: no drawn connector closes either gap.
