@@ -110,6 +110,7 @@ export function JourneyResults({ planner }: { planner: Planner }) {
       : outcomes[state.result.outcome]
     : 'Elige el origen y el destino para buscar.'
   const options = state.status === 'ready' ? state.result.alternatives : []
+  const limitedWithoutResults = state.status === 'ready' && state.result.outcome === 'no_journey' && state.result.search_limited
   const groups = [
     { kind: 'direct', label: 'Viajes directos', options: options.filter(option => option.kind === 'direct') },
     { kind: 'transfer', label: 'Con transbordo', options: options.filter(option => option.kind === 'transfer') },
@@ -121,10 +122,8 @@ export function JourneyResults({ planner }: { planner: Planner }) {
       <p className={styles.fieldMessage} role="status" aria-live="polite">{message || (options.length > 0 ? `${options.length} ${options.length === 1 ? 'alternativa disponible' : 'alternativas disponibles'}` : '')}</p>
     </div>
     {state.status === 'ready' && <>
-      {(state.result.search_limited || state.result.provider_incomplete) && <div className={styles.searchNotice}>
-        {state.result.search_limited && <p>{state.result.outcome === 'no_journey'
-          ? 'Evaluamos solo parte de las combinaciones posibles.'
-          : 'La búsqueda fue limitada; puede haber otras alternativas.'}</p>}
+      {(limitedWithoutResults || state.result.provider_incomplete) && <div className={styles.searchNotice}>
+        {limitedWithoutResults && <p>Evaluamos solo parte de las combinaciones posibles.</p>}
         {state.result.provider_incomplete && <p>El proveedor no pudo comprobar todas las caminatas.</p>}
       </div>}
       {groups.map(group => <div className={styles.alternativeGroup} key={group.kind}>
