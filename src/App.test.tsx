@@ -312,4 +312,7 @@ it('retains the same map while opening planner and returning to explorer', async
  fireEvent.click(screen.getByRole('button',{name:'Explorar rutas'}))
  expect(screen.getByRole('combobox',{name:'Ruta histórica'})).toBeEnabled()
  expect(document.querySelector('.leaflet-container')).toBe(map)
+ expect(fireEvent.click(screen.getByRole('link', { name: 'Rutas Duitama' }))).toBe(false)
+ expect(screen.getByLabelText('Origen')).toBeVisible()
+ expect(document.querySelector('.leaflet-container')).toBe(map)
 })

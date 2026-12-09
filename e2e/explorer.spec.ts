@@ -304,3 +304,29 @@ test('every shipped historical direction loads its real geometry into the persis
   }
   expect(await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)).toBe(original)
 })
+
+test('mobile menu motion respects keyboard and reduced motion', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile')
+  await page.goto('./')
+  const toggle = page.getByRole('button', { name: 'Menú de navegación' })
+  const menu = page.locator('#menu-movil')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await toggle.click()
+  await expect(menu).toBeVisible()
+  await expect(menu).toHaveCSS('transition-duration', '0.16s, 0.16s')
+  await toggle.click()
+  await expect(menu).toBeHidden()
+
+  await page.keyboard.press('Tab')
+  await toggle.focus()
+  await toggle.press('Enter')
+  await expect(menu).toBeVisible()
+  await expect(menu).toHaveCSS('transition-duration', '0s')
+  await toggle.press('Escape')
+  await expect(menu).toBeHidden()
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await toggle.click()
+  await expect(menu).toBeVisible()
+  await expect(menu).toHaveCSS('transition-duration', '0s')
+})

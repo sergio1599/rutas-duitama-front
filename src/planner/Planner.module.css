@@ -362,16 +362,15 @@
 .stopDetails p { margin-block-end: .375rem; overflow-wrap: anywhere; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .place input, .place li[role=option] {
-    transition: background-color var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast);
+  :global(:root:not(:has(:focus-visible))) .activeTrip {
+    opacity: 1;
+    translate: 0;
+    transition: opacity var(--motion-fast) var(--ease-out), translate var(--motion-fast) var(--ease-out);
+    @starting-style {
+      opacity: .85;
+      translate: 0 -3px;
+    }
   }
-  .place ul:not([hidden]), .confirmed {
-    animation: placeFeedback var(--motion-fast) ease-out both;
-  }
-}
-@keyframes placeFeedback {
-  from { opacity: 0; translate: 0 -3px; }
-  to { opacity: 1; translate: 0 0; }
 }
 .privacy summary { cursor: pointer; font-weight: 650; }
 .privacy p { margin: .5rem 0 0; }
@@ -386,7 +385,18 @@
   .formHeader { flex: none; margin-block-end: .25rem; }
   .formHeader h2 { font-size: 1.05rem; }
   .formBody { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .25rem .2rem; }
-  .planner .endpoints { --endpoint-gap: .5rem; }
+  .planner .endpoints { --endpoint-gap: .375rem; }
+  .placeHeader { margin-block-end: .25rem; }
+  .placeActions {
+    gap: .25rem;
+    margin-block-start: .1875rem;
+  }
+  .planner .secondaryAction {
+    block-size: auto;
+    min-block-size: 2.25rem;
+    padding-block: .1875rem;
+  }
+  .place .fieldMessage:not(:empty) { margin-block-start: .25rem; }
   .planner .privacy { margin: .125rem 0 0; padding: 0; border: 0; background: transparent; }
   .planner .privacy summary { min-height: 2.75rem; align-content: center; }
   .planner .formActions {
