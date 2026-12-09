@@ -242,7 +242,6 @@
 .alternative[aria-pressed=true] {
   border-color: var(--accent);
   background: var(--active);
-  box-shadow: inset 3px 0 0 var(--accent);
 }
 .cardRoutes { display: grid; flex: 1 1 9rem; min-inline-size: 0; gap: .5rem; }
 .cardRoute {
@@ -281,10 +280,17 @@
   font-weight: 700;
 }
 
-[data-journey-expanded="true"] {
-  border: 1px solid var(--border);
-  border-radius: .75rem;
+.alternatives > [data-journey-expanded="true"] {
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-control, .625rem);
   background: var(--surface);
+}
+
+.alternatives > [data-journey-expanded="true"] > .alternative {
+  border: 0;
+  border-block-end: 1px solid var(--border);
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
 }
 
 .activeTrip {
@@ -295,6 +301,9 @@
 .legs li {
   --leg-color: var(--route-walk);
   --leg-line: dashed;
+  --leg-axis: .5rem;
+  --leg-marker-size: .8125rem;
+  --leg-marker-center: 1.03125rem;
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -311,16 +320,17 @@
   content: "";
 }
 .legs li::before {
-  inset-block: .95rem -.95rem;
-  inset-inline-start: .34375rem;
+  inset-block: var(--leg-marker-center) calc(-1 * var(--leg-marker-center));
+  inset-inline-start: calc(var(--leg-axis) - 1px);
   border-inline-start: 2px var(--leg-line) var(--leg-color);
 }
 .legs li:last-child::before { display: none; }
 .legs li::after {
-  inset-block-start: .75rem;
-  inset-inline-start: .125rem;
-  inline-size: .5625rem;
-  block-size: .5625rem;
+  box-sizing: border-box;
+  inset-block-start: calc(var(--leg-marker-center) - var(--leg-marker-size) / 2);
+  inset-inline-start: calc(var(--leg-axis) - var(--leg-marker-size) / 2);
+  inline-size: var(--leg-marker-size);
+  block-size: var(--leg-marker-size);
   border: 2px solid var(--leg-color);
   border-radius: 50%;
   background: var(--surface);
