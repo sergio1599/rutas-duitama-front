@@ -74,12 +74,7 @@ export default function App(): ReactElement {
       <header className={styles.header}>
         <div className={styles.headerContent}>
           <a className={styles.brand} href="#contenido">
-            <span className={styles.brandMark}>
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="5" y="3.5" width="14" height="15" rx="3" />
-                <path d="M5 12h14M7 21v-2.5m10 2.5v-2.5M8.5 15.3h.01m6.99 0h.01" />
-              </svg>
-            </span>
+            <span className={styles.brandMark} aria-hidden="true" />
             Rutas Duitama
           </a>
           <nav className={styles.modes} aria-label="Modo de consulta">

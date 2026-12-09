@@ -65,7 +65,13 @@
   color: var(--solid-ink);
 }
 
-.brandMark svg { width: 1.375rem; height: 1.375rem; }
+.brandMark::before {
+  content: "";
+  width: 1.875rem;
+  height: 1.875rem;
+  background: currentColor;
+  mask: url('/buseta.svg') center / contain no-repeat;
+}
 
 .modes {
   display: flex;
