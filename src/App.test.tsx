@@ -5,6 +5,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { candidate, controlledHttp, catalogFixture, dynamicFixture } from './test/controlledHttp'
 
+function chooseRoute(input: HTMLElement, value: string) {
+  fireEvent.change(input, { target: { value } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+}
+
+
 afterEach(() => { vi.unstubAllGlobals(); localStorage.clear() })
 
 const historicalNotice = 'Recorrido histórico de 2016. Operación actual sin confirmar'
@@ -65,7 +71,7 @@ it('renders an unknown historical date while retaining an invalid pending direct
   const requests = controlledHttp({ catalog })
   renderExplorer()
   await waitFor(() => expect(requests).toHaveLength(1))
-  fireEvent.change(screen.getByRole('combobox', { name: 'Ruta histórica' }), { target: { value: 'A12' } })
+  chooseRoute(screen.getByRole('combobox', { name: 'Ruta histórica' }), 'A12')
   await act(async () => requests[1].respond(nullableBytes))
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/A12-1.*disponible/))
   const detail = screen.getByRole('region', { name: 'Detalle del recorrido' })
@@ -75,7 +81,7 @@ it('renders an unknown historical date while retaining an invalid pending direct
   // The ready metadata commit can precede Leaflet's external layer effect.
   // Wait for the actual drawn candidate before proving the pending selection clears it.
   await waitFor(() => expect(document.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(1))
-  fireEvent.change(screen.getByRole('combobox', { name: 'Ruta histórica' }), { target: { value: 'A1' } })
+  chooseRoute(screen.getByRole('combobox', { name: 'Ruta histórica' }), 'A1')
   expect(screen.getByRole('status')).toHaveTextContent(/A1-1.*Pendiente/)
   expect(detail).toHaveTextContent('La fecha declarada del origen no es válida')
   expect(detail).toHaveTextContent('La licencia declarada del origen está vacía o no es válida')
@@ -94,10 +100,10 @@ describe('historical catalog', () => {
     renderExplorer()
     await waitFor(() => expect(requests).toHaveLength(1))
     const routeSelector = screen.getByRole('combobox', { name: 'Ruta histórica' })
-    fireEvent.change(routeSelector, { target: { value: 'B7' } })
+    chooseRoute(routeSelector, 'B7')
 
     for (const direction of ['B7-1', 'B7-2']) {
-      fireEvent.change(screen.getByRole('combobox', { name: 'Sentido del recorrido' }), { target: { value: direction } })
+      chooseRoute(screen.getByRole('combobox', { name: 'Sentido del recorrido' }), direction)
       const request = requests.find(({ url }) => url.endsWith(`/${direction}-candidate.geojson`))!
       await act(async () => request.respond(candidate(direction)))
       const detail = await screen.findByRole('region', { name: 'Detalle del recorrido' })
@@ -111,7 +117,7 @@ describe('historical catalog', () => {
       expect(screen.getByText(historicalNotice)).toBeInTheDocument()
     }
 
-    fireEvent.change(routeSelector, { target: { value: 'A1' } })
+    chooseRoute(routeSelector, 'A1')
     expect(screen.getByRole('region', { name: 'Detalle del recorrido' })).toHaveTextContent('A1-1')
     expect(screen.queryByRole('region', { name: 'Información documentada' })).not.toBeInTheDocument()
   })
@@ -123,8 +129,9 @@ describe('historical catalog', () => {
     expect(screen.getByRole('heading', { name: 'Catálogo histórico' })).toBeInTheDocument()
     expect(screen.getByText(historicalNotice)).toBeInTheDocument()
     const selector = screen.getByRole('combobox', { name: 'Sentido del recorrido' })
-    expect(within(selector).getByRole('option', { name: /A3-1 · Cerro Pino → San Luis/ })).toBeInTheDocument()
-    expect(within(selector).getByRole('option', { name: /A3-2 · San Luis → Cerro Pino/ })).toBeInTheDocument()
+    fireEvent.click(selector)
+    expect(screen.getByRole('option', { name: /A3-1 · Cerro Pino → San Luis/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /A3-2 · San Luis → Cerro Pino/ })).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent(/Cargando.*A3-1/)
     await act(async () => requests[0].respond({}, 404))
     expect(screen.getByText(historicalNotice)).toBeInTheDocument()
@@ -149,7 +156,7 @@ describe('historical catalog', () => {
     expect(within(details).queryByRole('link', { name: /Ver evidencia/ })).not.toBeInTheDocument()
     expect(within(details).queryByRole('link', { name: 'ODbL' })).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Mapa del recorrido histórico' })).toHaveTextContent('A3-1')
-    fireEvent.change(screen.getByRole('combobox', { name: 'Sentido del recorrido' }), { target: { value: 'A3-2' } })
+    chooseRoute(screen.getByRole('combobox', { name: 'Sentido del recorrido' }), 'A3-2')
     expect(screen.queryByRole('region', { name: 'Detalle del recorrido' })).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Mapa del recorrido histórico' })).not.toHaveTextContent('A3-1')
     await act(async () => requests[1].respond(candidate('A3-2')))
@@ -166,7 +173,7 @@ describe('historical catalog', () => {
     const requests = controlledHttp()
     renderExplorer()
     await waitFor(() => expect(requests).toHaveLength(1))
-    fireEvent.change(screen.getByRole('combobox', { name: 'Sentido del recorrido' }), { target: { value: 'A3-2' } })
+    chooseRoute(screen.getByRole('combobox', { name: 'Sentido del recorrido' }), 'A3-2')
     await act(async () => requests[1].respond(candidate('A3-2')))
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/A3-2.*disponible/))
     await act(async () => requests[0].respond(candidate('A3-1')))
@@ -190,15 +197,14 @@ describe('historical catalog', () => {
     expect(screen.queryByRole('button', { name: 'Reintentar carga' })).not.toBeInTheDocument()
   })
 
-  it('retains native selector focus through keyboard selection and completed loading', async () => {
+  it('retains autocomplete focus through keyboard selection and completed loading', async () => {
     const requests = controlledHttp()
     renderExplorer()
     await waitFor(() => expect(requests).toHaveLength(1))
     const selector = screen.getByRole('combobox', { name: 'Sentido del recorrido' })
     selector.focus()
     fireEvent.keyDown(selector, { key: 'ArrowDown' })
-    // jsdom does not implement native select keyboard defaults; dispatch its change event.
-    fireEvent.change(selector, { target: { value: 'A3-2' } })
+    chooseRoute(selector, 'A3-2')
     expect(selector).toHaveFocus()
     await act(async () => requests[1].respond(candidate('A3-2')))
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/A3-2.*disponible/))
@@ -210,7 +216,7 @@ describe('historical catalog', () => {
     const requests = controlledHttp()
     renderExplorer()
     await waitFor(() => expect(requests).toHaveLength(1))
-    fireEvent.change(screen.getByRole('combobox', { name: 'Sentido del recorrido' }), { target: { value: 'A3-2' } })
+    chooseRoute(screen.getByRole('combobox', { name: 'Sentido del recorrido' }), 'A3-2')
     await act(async () => requests[1].respond(candidate('A3-1')))
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/A3-2.*SHA256|A3-1.*disponible/))
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/A3-2.*SHA256/))
@@ -228,9 +234,10 @@ it('lists naturally ordered routes and exposes pending source metadata without g
   renderExplorer()
   await waitFor(() => expect(requests).toHaveLength(1))
   const routes = screen.getByRole('combobox', { name: 'Ruta histórica' })
-  expect(within(routes).getAllByRole('option').slice(0, 11).map(option => option.textContent)).toEqual(['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'A10', 'A11'])
-  fireEvent.change(routes, { target: { value: 'A1' } })
-  expect(screen.getByRole('combobox', { name: 'Sentido del recorrido' })).toHaveValue('A1-1')
+  fireEvent.click(routes)
+  expect(screen.getAllByRole('option').slice(0, 11).map(option => option.textContent)).toEqual(['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'A10', 'A11'])
+  chooseRoute(routes, 'A1')
+  expect(screen.getByRole('combobox', { name: 'Sentido del recorrido' })).toHaveProperty('value', expect.stringMatching(/^A1-1 ·/))
   expect(screen.getByRole('status')).toHaveTextContent(/A1-1.*Pendiente/)
   const detail = screen.getByRole('region', { name: 'Detalle del recorrido' })
   expect(detail).toHaveTextContent('Sin documentar')
@@ -242,9 +249,9 @@ it('lists naturally ordered routes and exposes pending source metadata without g
   expect(requests).toHaveLength(1)
   expect(detail).toHaveTextContent('A1-1')
   expect(document.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(0)
-  fireEvent.change(screen.getByRole('combobox', { name: 'Sentido del recorrido' }), { target: { value: 'A1-2' } })
-  fireEvent.change(routes, { target: { value: 'A2' } })
-  expect(screen.getByRole('combobox', { name: 'Sentido del recorrido' })).toHaveValue('A2-1')
+  chooseRoute(screen.getByRole('combobox', { name: 'Sentido del recorrido' }), 'A1-2')
+  chooseRoute(routes, 'A2')
+  expect(screen.getByRole('combobox', { name: 'Sentido del recorrido' })).toHaveProperty('value', expect.stringMatching(/^A2-1 ·/))
 })
 
 it('reports missing catalog and retries its actual HTTP request before selecting any geometry', async () => {
@@ -280,7 +287,7 @@ it('loads a catalog-defined non-A3 candidate through the real adapter and render
   renderExplorer()
   await waitFor(() => expect(requests).toHaveLength(1))
   const original = document.querySelector('.leaflet-container')
-  fireEvent.change(screen.getByRole('combobox', { name: 'Ruta histórica' }), { target: { value: 'A12' } })
+  chooseRoute(screen.getByRole('combobox', { name: 'Ruta histórica' }), 'A12')
   expect(requests).toHaveLength(2)
   expect(requests[1].url).toBe('/data/catalog/A12-1-candidate.geojson')
   await act(async () => requests[1].respond(bytes))
@@ -291,7 +298,7 @@ it('loads a catalog-defined non-A3 candidate through the real adapter and render
   expect(document.querySelector('.leaflet-container')).toBe(original)
   await act(async () => requests[0].respond(candidate('A3-1')))
   expect(screen.getByRole('status')).toHaveTextContent(/A12-1.*disponible/)
-  fireEvent.change(screen.getByRole('combobox', { name: 'Ruta histórica' }), { target: { value: 'A1' } })
+  chooseRoute(screen.getByRole('combobox', { name: 'Ruta histórica' }), 'A1')
   await waitFor(() => expect(document.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(0))
   expect(document.querySelector('.leaflet-container')).toBe(original)
 })

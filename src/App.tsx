@@ -1,6 +1,7 @@
 import { Button, Theme } from '@radix-ui/themes'
 import { useRef, useState } from 'react'
 import type { ReactElement } from 'react'
+import { RouteAutocomplete } from './components/RouteAutocomplete'
 import { RouteDetails } from './components/RouteDetails'
 import { RouteViewport } from './components/RouteViewport'
 import { initialRoute, routeCodes, sourceLabel } from './data/catalog'
@@ -146,22 +147,24 @@ export default function App(): ReactElement {
             {catalog && entry && <div className={styles.controls}>
               <div>
                 <label htmlFor="route-code">Ruta histórica</label>
-                <select id="route-code" value={entry.route_code} onChange={event => {
-                  const first = catalog.routes.find(item => item.route_code === event.target.value)
-                  if (first) setSelectedId(first.id)
-                }}>
-                  {routeCodes(catalog).map(code => <option key={code} value={code}>{code}</option>)}
-                </select>
+                <RouteAutocomplete id="route-code" value={entry.route_code}
+                  options={routeCodes(catalog).map(code => ({
+                    value: code, label: code,
+                    search: [code, ...catalog.routes.filter(item => item.route_code === code)
+                      .flatMap(item => [sourceLabel(item.from), sourceLabel(item.to)])].join(' '),
+                  }))}
+                  onSelect={code => {
+                    const first = catalog.routes.find(item => item.route_code === code)
+                    if (first && code !== entry.route_code) setSelectedId(first.id)
+                  }} />
               </div>
               <div>
                 <label htmlFor="route-direction">Sentido del recorrido</label>
-                <select id="route-direction" value={entry.id} onChange={event => {
-                  if (catalog.routes.some(item => item.id === event.target.value && item.route_code === entry.route_code)) setSelectedId(event.target.value)
-                }}>
-                  {catalog.routes.filter(item => item.route_code === entry.route_code).map(item => (
-                    <option key={item.id} value={item.id}>{item.id} · {sourceLabel(item.from)} → {sourceLabel(item.to)}</option>
-                  ))}
-                </select>
+                <RouteAutocomplete key={entry.route_code} id="route-direction" value={entry.id}
+                  options={catalog.routes.filter(item => item.route_code === entry.route_code).map(item => ({
+                    value: item.id, label: `${item.id} · ${sourceLabel(item.from)} → ${sourceLabel(item.to)}`,
+                  }))}
+                  onSelect={setSelectedId} />
               </div>
             </div>}
             <p className={styles.loadStatus} role="status" aria-live="polite" aria-atomic="true">{statusMessage}</p>
