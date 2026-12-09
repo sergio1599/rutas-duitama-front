@@ -1,11 +1,11 @@
-import { operatorFamily } from '../data/routeOperators'
+import { operatorFamily, operatorName } from '../data/routeOperators'
 import { Button } from '@radix-ui/themes'
 import { useMemo, useState } from 'react'
 import type { ReactElement } from 'react'
 import { MapContainer, Polyline } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { HistoricalRoute } from '../data/types'
-import { MapEffects, MapPickControl } from './MapEffects'
+import { defaultMapCenter, defaultMapZoom, MapEffects, MapPickControl, RecenterMapControl } from './MapEffects'
 import { PlannerLayers } from './PlannerLayers'
 import type { PlannerOverlay } from './PlannerLayers'
 import type { Point } from '../planner/types'
@@ -30,8 +30,8 @@ export function RouteMap({ route, plannerOverlay, onPick = () => {}, basemap, ap
         {plannerOverlay?.picking ? 'Toca el mapa o muévelo con las flechas y confirma su centro.'
           : alternative ? <div className={styles.legend} aria-label="Leyenda del viaje">
             <span data-leg="walk">A pie</span>
-            {firstBus && <span data-operator-family={operatorFamily(firstBus)}>Buseta {firstBus.route_code}</span>}
-            {secondBus && <span data-leg="bus-two" data-operator-family={operatorFamily(secondBus)}>Buseta {secondBus.route_code}</span>}
+            {firstBus && <span data-operator-family={operatorFamily(firstBus)}>{firstBus.route_code} · {operatorName(firstBus)}</span>}
+            {secondBus && <span data-leg="bus-two" data-operator-family={operatorFamily(secondBus)}>{secondBus.route_code} · {operatorName(secondBus)}</span>}
           </div>
           : isPlanner ? <span className={styles.mapLocation}>Boyacá, Colombia</span> : route ? `${route.from} → ${route.to}` : 'Sin recorrido para mostrar.'}
       </div>
@@ -43,11 +43,12 @@ export function RouteMap({ route, plannerOverlay, onPick = () => {}, basemap, ap
         </Button>}
       </div>
     </div>
-    <MapContainer center={[5.825, -73.035]} zoom={13} className={styles.map} scrollWheelZoom={false}>
+    <MapContainer center={defaultMapCenter} zoom={defaultMapZoom} className={styles.map} scrollWheelZoom={false}>
       <TileLayerStatus key={`${appearance}:${basemap.url}`} basemap={basemap} />
       {!plannerOverlay && positions && <Polyline className={family ? `historical-line operator-line-${family}` : 'historical-line'} positions={positions} pathOptions={{ weight: 5, opacity: 1 }} />}
       {plannerOverlay && <PlannerLayers overlay={plannerOverlay} onPick={onPick} />}
       {plannerOverlay?.picking && <MapPickControl picking={plannerOverlay.picking} onPick={onPick} />}
+      {!plannerOverlay?.picking && <RecenterMapControl hasRoute={!!positions} onFit={() => setFitRequest(value => value + 1)} />}
       <MapEffects positions={positions} fitRequest={fitRequest} />
     </MapContainer>
   </>

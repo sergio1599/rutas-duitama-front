@@ -84,6 +84,18 @@ button:disabled { cursor: default; }
 .radix-themes { --default-font-family: var(--font-ui); }
 .radix-themes button { -webkit-tap-highlight-color: transparent; }
 
+@media (prefers-reduced-motion: no-preference) {
+  .radix-themes button,
+  .radix-themes .leaflet-control-zoom a {
+    transition: background-color var(--motion-fast), border-color var(--motion-fast),
+      color var(--motion-fast), box-shadow var(--motion-fast), scale var(--motion-fast);
+  }
+  .radix-themes button:not(:disabled):active,
+  .radix-themes .leaflet-control-zoom a:not(.leaflet-disabled):active {
+    scale: .97;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root { --motion-fast: 0ms; }
 }

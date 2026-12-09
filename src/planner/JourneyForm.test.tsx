@@ -5,14 +5,16 @@ import { usePlanner } from './usePlanner'
 import examples from '../../docs/contracts/direct-planner-v1/examples.json'
 afterEach(()=>{vi.unstubAllGlobals();vi.useRealTimers()})
 function Form() { return <JourneyForm planner={usePlanner()} /> }
-it('explains external processing visibly before the initial search controls', () => {
+it('makes the external-processing notice available in a disclosure', () => {
  render(<Form />)
+ const disclosure = screen.getByText('Cómo usamos tu búsqueda').closest('details')!
+ expect(disclosure).not.toHaveAttribute('open')
+ disclosure.open = true
  const notice = screen.getByRole('note', {name: 'Procesamiento externo'})
  expect(notice).toBeVisible()
  expect(notice).toHaveTextContent('tres caracteres')
  expect(notice).toHaveTextContent('texto a servicios externos')
  expect(notice).toHaveTextContent('puntos elegidos')
- expect(notice.compareDocumentPosition(screen.getByLabelText('Origen')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 it('chooses clicked suggestions and waits for Buscar viajes before requesting options', async () => {
  const fetch = vi.fn(async (url:string)=>new Response(JSON.stringify(

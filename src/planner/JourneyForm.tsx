@@ -54,7 +54,7 @@ export function JourneyForm({ planner, picking, onPick }: Props) {
           </svg>
         </Button>
       </div>
-      <p className={styles.privacy} role="note" aria-label="Procesamiento externo">Desde tres caracteres, enviamos texto a servicios externos para sugerir lugares. Los puntos elegidos se usan para nombrarlos y calcular caminatas.</p>
+      <div className={styles.formBody}>
       <div className={styles.endpoints}>
         <PlaceInput planner={planner} endpoint="origin" onPick={onPick} picking={picking}
           extraAction={<Button type="button" variant="ghost" className={styles.secondaryAction} aria-label="Usar mi ubicación como origen" onClick={locate}>Mi ubicación</Button>}
@@ -62,6 +62,11 @@ export function JourneyForm({ planner, picking, onPick }: Props) {
         <PlaceInput planner={planner} endpoint="destination" onPick={onPick} picking={picking} />
       </div>
       {picking && <Button type="button" variant="outline" className={styles.cancelPick} onClick={() => onPick?.(null)}>Cancelar selección en mapa</Button>}
+      <details className={styles.privacy}>
+        <summary>Cómo usamos tu búsqueda</summary>
+        <p role="note" aria-label="Procesamiento externo">Desde tres caracteres, enviamos texto a servicios externos para sugerir lugares. Los puntos elegidos se usan para nombrarlos y calcular caminatas.</p>
+      </details>
+      </div>
       <div className={styles.formActions}>
         <Button type="button" className={styles.searchButton} disabled={!origin.chosen || !destination.chosen || status === 'loading'} onClick={() => void planner.plan()}>
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">

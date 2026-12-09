@@ -25,32 +25,29 @@ it('opens the planner before entering the catalog', () => {
 it('persists an explicit color theme when the app is reopened', () => {
   controlledHttp()
   const first = render(<App />)
-  const selector = within(screen.getByRole('group', { name: 'Tema' }))
-  fireEvent.click(selector.getByRole('radio', { name: 'Oscuro' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Cambiar a modo oscuro' }))
   expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
   first.unmount()
   render(<App />)
-  expect(screen.getByRole('radio', { name: 'Oscuro' })).toBeChecked()
+  expect(screen.getByRole('button', { name: 'Cambiar a modo claro' })).toBeVisible()
   expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
 })
 
-it('responds to live system theme changes while Sistema is chosen', () => {
+it('responds to live system theme changes until a manual theme is chosen', () => {
   controlledHttp()
   const media = Object.assign(new EventTarget(), { matches: false })
   vi.stubGlobal('matchMedia', () => media)
   render(<App />)
-  const selector = within(screen.getByRole('group', { name: 'Tema' }))
-  expect(selector.getByRole('radio', { name: 'Sistema' })).toBeChecked()
   expect(document.documentElement).toHaveAttribute('data-theme', 'light')
   act(() => {
     media.matches = true
     media.dispatchEvent(new Event('change'))
   })
   expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
-  fireEvent.click(selector.getByRole('radio', { name: 'Claro' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Cambiar a modo claro' }))
   expect(document.documentElement).toHaveAttribute('data-theme', 'light')
-  fireEvent.click(selector.getByRole('radio', { name: 'Sistema' }))
-  expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
+  act(() => media.dispatchEvent(new Event('change')))
+  expect(document.documentElement).toHaveAttribute('data-theme', 'light')
 })
 
 it('renders an unknown historical date while retaining an invalid pending direction', async () => {
