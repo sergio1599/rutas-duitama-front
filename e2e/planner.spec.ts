@@ -1,3 +1,4 @@
+import { selectMode } from './navigation'
 import { expect, test as base } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { mkdirSync, readFileSync } from 'node:fs'
@@ -55,10 +56,10 @@ function journey(query = examples.direct_request, gaps = false) {
 
 async function start(page: Page) {
   await page.goto('./')
-  await page.getByRole('button', { name: 'Explorar rutas', exact: true }).click()
+  await selectMode(page, 'Explorar rutas')
   await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(1)
   await page.locator('.leaflet-container').evaluate(element => { (window as unknown as { originalMap: Element }).originalMap = element })
-  await page.getByRole('button', { name: 'Planear viaje', exact: true }).click()
+  await selectMode(page, 'Planear viaje')
 }
 
 async function choosePlaces(page: Page) {
@@ -116,7 +117,7 @@ test('suggestion_selection_to_three_legs', async ({ page }, info) => {
   await page.getByRole('combobox', { name: 'Origen', exact: true }).fill('Origen editado')
   await expect(paths(page)).toHaveCount(0)
   await expect(page.locator('.leaflet-marker-icon')).toHaveCount(1)
-  await page.getByRole('button', { name: 'Explorar rutas', exact: true }).click()
+  await selectMode(page, 'Explorar rutas')
   await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(1)
   await expect(page.locator('.leaflet-marker-icon')).toHaveCount(0)
   await stableMap(page)
@@ -163,6 +164,8 @@ test('selecting an option with a transfer draws distinct bus legs and shows both
   await expect(direct).toHaveAttribute('aria-pressed', 'true')
   await expect(paths(page)).toHaveCount(3)
   await transfer.click()
+  const showAlternatives = page.getByRole('button', { name: 'Ver alternativas' })
+  if (await showAlternatives.isVisible()) await showAlternatives.click()
   await expect(transfer).toHaveAttribute('aria-pressed', 'true')
   await expect(results.getByRole('list', { name: 'Tramos en orden' }).getByRole('listitem').nth(2)).toHaveText(/Transbordo a pie.*8 m/)
   await expect(paths(page)).toHaveCount(5)
@@ -177,10 +180,12 @@ test('selecting an option with a transfer draws distinct bus legs and shows both
   await pickup.focus()
   await expect(pickup).toBeFocused()
   await direct.click()
+  if (await showAlternatives.isVisible()) await showAlternatives.click()
   await expect(paths(page)).toHaveCount(3)
   await expect(dropOff).toHaveCount(0)
   await transfer.click()
   await expect(paths(page)).toHaveCount(5)
+  if (await showAlternatives.isVisible()) await showAlternatives.click()
   await page.getByRole('button', { name: 'Editar búsqueda' }).click()
   await page.getByRole('combobox', { name: 'Origen', exact: true }).fill('Origen editado')
   await expect(paths(page)).toHaveCount(0)
@@ -218,7 +223,7 @@ test('stale_response_no_layers', async ({ page }) => {
   await page.getByRole('combobox', { name: 'Origen', exact: true }).fill('Origen ejemplo')
   release()
   await completed
-  await expect(page.getByRole('region', { name: 'Resultados del viaje' })).toContainText('Elige el origen y el destino')
+  await expect(page.locator('#alternativas')).toContainText('Elige el origen y el destino')
   await expect(paths(page)).toHaveCount(0)
   await expect(page.locator('.leaflet-marker-icon')).toHaveCount(1)
   await stableMap(page)
@@ -232,8 +237,10 @@ test('api_failure_explorer_still_works', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Resultados del viaje' })).toContainText('Proveedor no disponible')
   await expect(page.locator('body')).not.toContainText('secret key')
   await expect(paths(page)).toHaveCount(0)
-  await page.getByRole('button', { name: 'Explorar rutas', exact: true }).click()
+  await selectMode(page, 'Explorar rutas')
   await page.getByRole('combobox', { name: 'Sentido del recorrido' }).selectOption('A3-2')
+  const openDetails = page.getByRole('button', { name: 'Detalle del recorrido' })
+  if (await page.getByRole('button', { name: 'Menú de navegación' }).isVisible()) await openDetails.click()
   await expect(page.getByRole('region', { name: 'Detalle del recorrido' })).toContainText('A3-2')
   await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(1)
   await stableMap(page)
@@ -280,10 +287,9 @@ test('keyboard_journey_and_catalog', async ({ page }) => {
   await alternative.focus()
   await alternative.press('Enter')
   await expect(alternative).toHaveAttribute('aria-pressed', 'true')
-  await page.getByRole('button', { name: 'Ver viaje completo' }).focus()
-  await page.getByRole('button', { name: 'Ver viaje completo' }).press('Enter')
-  await page.getByRole('button', { name: 'Explorar rutas', exact: true }).focus()
-  await page.getByRole('button', { name: 'Explorar rutas', exact: true }).press('Enter')
+  const recenter = page.getByRole('button', { name: /^(Centrar mapa|Ver viaje completo)$/ })
+  await recenter.press('Enter')
+  await selectMode(page, 'Explorar rutas', true)
   await page.getByRole('combobox', { name: 'Sentido del recorrido' }).focus()
   await page.getByRole('combobox', { name: 'Sentido del recorrido' }).press('ArrowDown')
   await page.getByRole('combobox', { name: 'Sentido del recorrido' }).press('Enter')
@@ -315,7 +321,7 @@ test('shows a compact journey with themed Leaflet controls at narrow widths', as
   await page.emulateMedia({ colorScheme: mobile ? 'dark' : 'light' })
   await page.route('**/api/v1/journeys/options', route => route.fulfill({ json: mixedOptions(journey()) }))
   await page.goto('./')
-  await expect(page.getByRole('button', { name: 'Planear viaje' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('combobox', { name: 'Origen', exact: true })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-theme', mobile ? 'dark' : 'light')
   if (mobile) {
     await page.setViewportSize({ width: 320, height: 844 })
@@ -333,7 +339,7 @@ test('shows a compact journey with themed Leaflet controls at narrow widths', as
   await expect(page.locator('.leaflet-control-zoom-out')).toHaveCSS('background-color', mobile ? 'rgb(20, 30, 47)' : 'rgb(255, 255, 255)')
   if (mobile) {
     await expect(page.locator('.leaflet-container')).toBeInViewport()
-    await page.getByRole('link', { name: 'Ver alternativas' }).click()
+    await page.getByRole('button', { name: 'Ver alternativas' }).click()
     await expect(results.getByRole('button', { name: /Ruta A1.*Ruta A2/ })).toBeInViewport()
     await page.setViewportSize({ width: 320, height: 844 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)

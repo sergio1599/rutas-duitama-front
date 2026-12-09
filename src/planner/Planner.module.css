@@ -39,6 +39,7 @@
 .endpoints {
   --endpoint-gap: .625rem;
   --endpoint-marker: .6875rem;
+  --endpoint-axis: .46875rem;
   display: grid;
   gap: var(--endpoint-gap);
 }
@@ -53,8 +54,9 @@
   pointer-events: none;
 }
 .place::after {
+  box-sizing: border-box;
   inset-block-start: .25rem;
-  inset-inline-start: .125rem;
+  inset-inline-start: calc(var(--endpoint-axis) - var(--endpoint-marker) / 2);
   inline-size: var(--endpoint-marker);
   block-size: var(--endpoint-marker);
   border: 2px solid var(--accent);
@@ -63,7 +65,7 @@
 }
 .place[data-endpoint=origin]::before {
   inset-block: .625rem calc(-1 * (var(--endpoint-gap) + .25rem));
-  inset-inline-start: calc(.125rem + var(--endpoint-marker) / 2 - .5px);
+  inset-inline-start: calc(var(--endpoint-axis) - .5px);
   border-inline-start: 1px solid var(--control-border);
 }
 .place[data-endpoint=destination]::after {
@@ -96,14 +98,16 @@
   font-size: 1rem;
 }
 .place input[aria-expanded=true] { border-color: var(--accent); }
+.place:has(.confirmed) input { border-color: var(--accent); }
+.place input:focus-visible { outline-offset: -2px; }
 .place input::placeholder { color: var(--muted); opacity: 1; }
 
 .placeActions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 .25rem;
-  margin-inline-start: -.4375rem;
+  gap: .375rem .5rem;
+  margin-block-start: .5rem;
 }
 .planner .secondaryAction {
   min-block-size: 2.75rem;
@@ -116,7 +120,10 @@
   font-weight: 650;
   white-space: normal;
 }
-.planner .secondaryAction:hover, .planner .secondaryAction[aria-pressed=true] { background: var(--accent-soft); }
+.planner .secondaryAction:is(:focus-visible, :active, [aria-pressed=true]) { background: var(--accent-soft); }
+@media (hover: hover) {
+  .planner .secondaryAction:hover { background: var(--accent-soft); }
+}
 .planner .secondaryAction[aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--accent); }
 .confirmed {
   color: var(--accent-ink);
@@ -341,7 +348,38 @@
 .stopDetails p { margin-block-end: .375rem; overflow-wrap: anywhere; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .alternative, .planner .swap, .planner .secondaryAction, .planner .searchButton {
-    transition: background-color var(--motion-fast, 150ms) ease, border-color var(--motion-fast, 150ms) ease;
+  .place input, .place li[role=option] {
+    transition: background-color var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast);
+  }
+  .place ul:not([hidden]), .confirmed {
+    animation: placeFeedback var(--motion-fast) ease-out both;
+  }
+}
+@keyframes placeFeedback {
+  from { opacity: 0; translate: 0 -3px; }
+  to { opacity: 1; translate: 0 0; }
+}
+.privacy summary { cursor: pointer; font-weight: 650; }
+.privacy p { margin: .5rem 0 0; }
+
+@media (max-width: 51.99rem) {
+  .planner {
+    display: flex;
+    flex-direction: column;
+    max-height: inherit;
+    padding: .625rem .875rem 0;
+  }
+  .formHeader { flex: none; margin-block-end: .25rem; }
+  .formHeader h2 { font-size: 1.05rem; }
+  .formBody { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .25rem .2rem; }
+  .planner .endpoints { --endpoint-gap: .5rem; }
+  .planner .privacy { margin: .125rem 0 0; padding: 0; border: 0; background: transparent; }
+  .planner .privacy summary { min-height: 2.75rem; align-content: center; }
+  .planner .formActions {
+    flex: none;
+    margin: 0;
+    padding: .5rem 0 .625rem;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
   }
 }

@@ -1,3 +1,4 @@
+import { selectMode } from './navigation'
 import { expect, test as base } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { createHash } from 'node:crypto'
@@ -31,7 +32,7 @@ const test = base.extend<{ isolatedNetwork: void }>({
 
 test('uses only fixture tiles regardless of inherited provider configuration', async ({ page }) => {
   await page.goto('./')
-  await page.getByRole('button', { name: 'Explorar rutas', exact: true }).click()
+  await selectMode(page, 'Explorar rutas')
   await expect(page.getByRole('status')).toContainText('A3-1 disponible')
   await expect.poll(() => page.locator('.leaflet-tile').evaluateAll((images, allowed) => {
     const sources = images.map(image => image.getAttribute('src'))
@@ -79,20 +80,20 @@ test('both directions, persistent map, keyboard fit, resize and subdirectory ass
   page.on('pageerror', error => errors.push(error.message))
   page.on('request', request => { if (request.url().includes('/data/')) requests.push(request.url()) })
   await page.goto('./')
-  await page.getByRole('button', { name: 'Explorar rutas', exact: true }).click()
+  await selectMode(page, 'Explorar rutas')
   await expect(page.getByRole('heading', { name: 'Catálogo histórico' })).toBeVisible()
   const map = page.locator('.leaflet-container')
   const line = page.locator('.leaflet-overlay-pane path')
   const selector = page.getByRole('combobox', { name: 'Sentido del recorrido' })
   await expect(line).toHaveCount(1)
-  await expect(page.getByRole('region', { name: 'Detalle del recorrido' })).toContainText('Cerro Pino → San Luis')
+  await expect(page.locator('section[aria-labelledby="details-heading"]')).toContainText('Cerro Pino → San Luis')
   const original = await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)
   const firstPath = await line.getAttribute('d')
   await expectHistoricalEndpoints(page, 'A3-1')
   // Bounds must keep the rendered historical endpoints in the map viewport.
   if (info.project.name === 'mobile') {
     await expect(selector).toBeInViewport()
-    await expect(page.getByText('Recorrido histórico de 2016. Operación actual sin confirmar')).toBeInViewport()
+    await expect(page.getByText('Recorrido histórico de 2016. Operación actual sin confirmar')).toBeHidden()
     // Initial fold position varies with system-font wrapping; inspect the map by scrolling.
     await map.scrollIntoViewIfNeeded()
     await expect(line).toBeInViewport({ ratio: 1 })
@@ -112,13 +113,16 @@ test('both directions, persistent map, keyboard fit, resize and subdirectory ass
   await selector.press('Enter')
   await expect(selector).toHaveValue('A3-2')
   await expect(selector).toBeFocused()
-  await expect(page.getByRole('region', { name: 'Detalle del recorrido' })).toContainText('San Luis → Cerro Pino')
+  await expect(page.locator('section[aria-labelledby="details-heading"]')).toContainText('San Luis → Cerro Pino')
   await expect(line).toHaveCount(1)
   await expect(line).not.toHaveAttribute('d', firstPath!)
   await expectHistoricalEndpoints(page, 'A3-2')
   expect(await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)).toBe(original)
   await page.screenshot({ path: `${screenshots}/${info.project.name}-a3-2.png`, fullPage: true })
   await map.scrollIntoViewIfNeeded()
+  const fit = page.getByRole('button', { name: info.project.name === 'mobile' ? 'Centrar mapa' : 'Recentrar recorrido' })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await fit.press('Enter')
   const relativePosition = () => line.evaluate(element => {
     const route = element.getBoundingClientRect()
     const frame = element.closest('.leaflet-container')!.getBoundingClientRect()
@@ -131,7 +135,6 @@ test('both directions, persistent map, keyboard fit, resize and subdirectory ass
   await page.mouse.move(area!.x + 280, area!.y + 180, { steps: 12 })
   await page.mouse.up()
   await expect.poll(relativePosition).not.toEqual(beforePan)
-  const fit = page.getByRole('button', { name: 'Recentrar recorrido' })
   await fit.focus()
   await fit.press('Enter')
   await expect(fit).toBeFocused()
@@ -157,32 +160,34 @@ test('invalid selection clears its line; keyboard retry preserves map', async ({
     contentType: 'application/json', body: invalid ? '{"type":"FeatureCollection","features":[]}' : readFileSync('public/data/catalog/A3-2-candidate.geojson', 'utf8'),
   }))
   await page.goto('./')
-  await page.getByRole('button', { name: 'Explorar rutas', exact: true }).click()
+  await selectMode(page, 'Explorar rutas')
   const map = page.locator('.leaflet-container')
   const line = page.locator('.leaflet-overlay-pane path')
   await expect(line).toHaveCount(1)
   const original = await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)
   await page.getByRole('combobox', { name: 'Sentido del recorrido' }).selectOption('A3-2')
   await expect(line).toHaveCount(0)
-  await expect(page.getByRole('region', { name: 'Detalle del recorrido' })).toHaveCount(0)
+  await expect(page.locator('section[aria-labelledby="details-heading"]')).toHaveCount(0)
   await expect(page.getByRole('status')).toContainText('A3-2')
   invalid = false
   const retry = page.getByRole('button', { name: 'Reintentar carga' })
   await retry.focus()
   await retry.press('Enter')
   await expect(line).toHaveCount(1)
-  await expect(page.getByRole('region', { name: 'Detalle del recorrido' })).toContainText('A3-2')
+  await expect(page.locator('section[aria-labelledby="details-heading"]')).toContainText('A3-2')
   expect(await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)).toBe(original)
 })
 
 test('failed background keeps route, detail, warning and attribution readable', async ({ page }, info) => {
   await page.route(tiles, route => route.abort('failed'))
   await page.goto('./')
-  await page.getByRole('button', { name: 'Explorar rutas', exact: true }).click()
+  await selectMode(page, 'Explorar rutas')
   await expect(page.getByText(/Fondo del mapa no disponible/)).toBeVisible()
   await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(1)
-  await expect(page.getByRole('region', { name: 'Detalle del recorrido' })).toContainText('Cerro Pino → San Luis')
-  await expect(page.getByText('Recorrido histórico de 2016. Operación actual sin confirmar')).toBeVisible()
+  await expect(page.locator('section[aria-labelledby="details-heading"]')).toContainText('Cerro Pino → San Luis')
+  const notice = page.getByText('Recorrido histórico de 2016. Operación actual sin confirmar')
+  if (info.project.name === 'mobile') await expect(notice).toBeHidden()
+  else await expect(notice).toBeVisible()
   await expect(page.locator('.leaflet-control-attribution').getByRole('link', { name: /OpenStreetMap/ })).toBeVisible()
   mkdirSync(screenshots, { recursive: true })
   await page.screenshot({ path: `${screenshots}/${info.project.name}-background-error.png`, fullPage: true })
@@ -203,7 +208,7 @@ test('catalog-defined non-A3 candidate, native route keyboard and pending metada
   const geometryRequests: string[] = []
   page.on('request', request => { if (request.url().endsWith('-candidate.geojson')) geometryRequests.push(request.url()) })
   await page.goto('./')
-  await page.getByRole('button', { name: 'Explorar rutas', exact: true }).click()
+  await selectMode(page, 'Explorar rutas')
   const map = page.locator('.leaflet-container')
   const line = page.locator('.leaflet-overlay-pane path')
   await expect(line).toHaveCount(1)
@@ -212,7 +217,7 @@ test('catalog-defined non-A3 candidate, native route keyboard and pending metada
   expect(await routes.locator('option').allTextContents()).toEqual(['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'A10', 'A11', 'A12', 'A13', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'C1', 'C2', 'C3', 'C5', 'C7', 'C8'])
   await routes.selectOption('A12')
   await expect(page.getByRole('status')).toContainText('A12-1 disponible')
-  await expect(page.getByRole('region', { name: 'Detalle del recorrido' })).toContainText('Sin documentar')
+  await expect(page.locator('section[aria-labelledby="details-heading"]')).toContainText('Sin documentar')
   await expect(line).toHaveCount(1)
   // Native keyboard route selection keeps focus and resets to the first direction.
   await routes.focus()
@@ -222,12 +227,16 @@ test('catalog-defined non-A3 candidate, native route keyboard and pending metada
   await expect(routes).toBeFocused()
   await expect(page.getByRole('combobox', { name: 'Sentido del recorrido' })).toHaveValue('A1-1')
   await expect(line).toHaveCount(0)
-  const detail = page.getByRole('region', { name: 'Detalle del recorrido' })
+  const detail = page.locator('section[aria-labelledby="details-heading"]')
   await expect(detail).toContainText('Pendiente de revisión')
   await expect(detail).toContainText('No se pudo leer el archivo de origen')
   await expect(detail).toContainText('future reason')
   await expect(detail).not.toContainText('1970')
-  await expect(page.getByRole('button', { name: 'Recentrar recorrido' })).toBeDisabled()
+  if (await page.getByRole('button', { name: 'Menú de navegación' }).isVisible()) {
+    await expect(page.getByRole('button', { name: 'Centrar mapa' })).toBeEnabled()
+  } else {
+    await expect(page.getByRole('button', { name: 'Recentrar recorrido' })).toBeDisabled()
+  }
   expect(geometryRequests.map(url => new URL(url).pathname)).toEqual(['/piloto/data/catalog/A3-1-candidate.geojson', '/piloto/data/catalog/A12-1-candidate.geojson'])
   expect(await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)).toBe(original)
 })
@@ -251,7 +260,7 @@ test('a candidate selected before pending cannot restore its line when the respo
     delivered()
   })
   await page.goto('./')
-  await page.getByRole('button', { name: 'Explorar rutas', exact: true }).click()
+  await selectMode(page, 'Explorar rutas')
   await requestStarted
   const map = page.locator('.leaflet-container')
   const original = await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)
@@ -259,9 +268,13 @@ test('a candidate selected before pending cannot restore its line when the respo
   await expect(page.getByRole('status')).toContainText('A1-1: Pendiente')
   release()
   await responseDelivered
-  await expect(page.getByRole('region', { name: 'Detalle del recorrido' })).toContainText('A1-1')
+  await expect(page.locator('section[aria-labelledby="details-heading"]')).toContainText('A1-1')
   await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Recentrar recorrido' })).toBeDisabled()
+  if (await page.getByRole('button', { name: 'Menú de navegación' }).isVisible()) {
+    await expect(page.getByRole('button', { name: 'Centrar mapa' })).toBeEnabled()
+  } else {
+    await expect(page.getByRole('button', { name: 'Recentrar recorrido' })).toBeDisabled()
+  }
   expect(await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)).toBe(original)
 })
 
@@ -271,7 +284,7 @@ test('every shipped historical direction loads its real geometry into the persis
   expect(catalog.routes).toHaveLength(52)
   expect(catalog.routes.every((entry: { status: string }) => entry.status === 'candidate')).toBe(true)
   await page.goto('./')
-  await page.getByRole('button', { name: 'Explorar rutas', exact: true }).click()
+  await selectMode(page, 'Explorar rutas')
   const map = page.locator('.leaflet-container')
   await expect(page.getByRole('status')).toContainText('A3-1 disponible')
   const original = await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)
@@ -279,7 +292,7 @@ test('every shipped historical direction loads its real geometry into the persis
     await page.getByRole('combobox', { name: 'Ruta histórica' }).selectOption(entry.route_code)
     await page.getByRole('combobox', { name: 'Sentido del recorrido' }).selectOption(entry.id)
     await expect(page.getByRole('status')).toContainText(`${entry.id} disponible`)
-    await expect(page.getByRole('region', { name: 'Detalle del recorrido' })).toContainText(entry.id)
+    await expect(page.locator('section[aria-labelledby="details-heading"]')).toContainText(entry.id)
     await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(1)
   }
   expect(await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)).toBe(original)
