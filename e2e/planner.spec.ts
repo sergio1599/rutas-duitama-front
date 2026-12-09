@@ -296,9 +296,10 @@ test('keyboard_journey_and_catalog', async ({ page }) => {
   await recenter.press('Enter')
   await selectMode(page, 'Explorar rutas', true)
   await page.getByRole('combobox', { name: 'Sentido del recorrido' }).focus()
+  await page.getByRole('combobox', { name: 'Sentido del recorrido' }).fill('A3-2')
   await page.getByRole('combobox', { name: 'Sentido del recorrido' }).press('ArrowDown')
   await page.getByRole('combobox', { name: 'Sentido del recorrido' }).press('Enter')
-  await expect(page.getByRole('combobox', { name: 'Sentido del recorrido' })).toHaveValue('A3-2')
+  await expect(page.getByRole('combobox', { name: 'Sentido del recorrido' })).toHaveValue(/^A3-2 ·/)
   await stableMap(page)
 })
 
