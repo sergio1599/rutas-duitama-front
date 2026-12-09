@@ -20,7 +20,20 @@ describe('planner boundary', () => {
   })
   it('sanitizes provider errors', async () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({message:'secret address key'}), {status:503}))
-    await expect(searchPlaces('Parque', new AbortController().signal)).rejects.toThrow('Proveedor no disponible')
+    await expect(searchPlaces('Parque', new AbortController().signal)).rejects.toThrow('En el mapa')
+  })
+  it('returns only matching local landmarks when the search service is unreachable', async () => {
+    vi.stubGlobal('fetch', async () => { throw new TypeError('Network error') })
+    const signal = new AbortController().signal
+    await expect(searchPlaces('Éxi', signal)).resolves.toMatchObject({places: [{id: 'local-exito'}]})
+    await expect(searchPlaces('nuevo term', signal)).resolves.toMatchObject({places: [{id: 'local-terminal'}]})
+    await expect(searchPlaces('Terminal Antiguo', signal)).rejects.toThrow('En el mapa')
+  })
+  it('does not return fallback places for a cancelled search', async () => {
+    const controller = new AbortController()
+    const abort = new DOMException('Cancelled', 'AbortError')
+    vi.stubGlobal('fetch', async () => { controller.abort(); throw abort })
+    await expect(searchPlaces('Éxito', controller.signal)).rejects.toBe(abort)
   })
 })
 describe('combined journey options', () => {
