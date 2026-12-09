@@ -83,7 +83,7 @@ export default function App(): ReactElement {
               <path d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
-          <a className={styles.brand} href="#contenido">
+          <a className={styles.brand} href={import.meta.env.BASE_URL}>
             <span className={styles.brandMark} aria-hidden="true" />
             Rutas Duitama
           </a>
@@ -205,9 +205,7 @@ export default function App(): ReactElement {
               <button type="button" className={styles.mobileAction} onClick={editSearch}>Editar búsqueda</button>
               <button type="button" className={styles.mobileAction} onClick={() => setMapOnly(true)}>Ver mapa</button>
             </div>}
-            <JourneyResults planner={planner} onSelect={() => {
-              if (window.matchMedia?.('(max-width: 51.99rem)').matches) setMapOnly(true)
-            }} />
+            <JourneyResults planner={planner} />
           </div>}
           {mode === 'explore' && entry && (route || state.status === 'needs_review') && (
             <div className={styles.details}>

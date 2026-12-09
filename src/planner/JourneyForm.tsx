@@ -30,10 +30,16 @@ export function JourneyForm({ planner, picking, onPick }: Props) {
     setLocationMessage('Solicitando ubicación…')
     navigator.geolocation.getCurrentPosition(position => {
       if (generation !== locationGeneration.current) return
+      const { latitude: lat, longitude: lon } = position.coords
+      // Bounds of the documented routes, with a margin for nearby streets.
+      if (lat < 5.755 || lat > 5.877 || lon < -73.098 || lon > -72.982) {
+        setLocationMessage('Tu ubicación está fuera de la cobertura de Duitama. Elige un origen dentro de la ciudad.')
+        return
+      }
       planner.choose('origin', {
         id: 'current-location',
         label: 'Mi ubicación',
-        point: { lat: position.coords.latitude, lon: position.coords.longitude },
+        point: { lat, lon },
       })
       setLocationMessage('Ubicación elegida como origen.')
     }, () => {
