@@ -15,6 +15,7 @@ export function TileLayerStatus({ basemap }: { basemap: Basemap }) {
   }), [])
   return <>
     <TileLayer url={basemap.url} attribution={basemap.attribution} eventHandlers={handlers} />
+    {basemap.labelsUrl && <TileLayer url={basemap.labelsUrl} className="map-contrast-labels" zIndex={2} />}
     {unavailable && <p role="note" className={styles.tileNotice}>Fondo del mapa no disponible. El recorrido histórico y su detalle siguen disponibles.</p>}
   </>
 }

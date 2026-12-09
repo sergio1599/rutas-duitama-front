@@ -205,7 +205,7 @@
   font-weight: 650;
 }
 
-.selection select {
+.routeAutocomplete input {
   width: 100%;
   min-width: 0;
   min-height: 2.75rem;
@@ -215,7 +215,6 @@
   background: var(--surface-alt);
   color: var(--ink);
   font-size: .875rem;
-  cursor: pointer;
 }
 
 .loadStatus {
@@ -410,20 +409,6 @@
   .summaryPlaces, .selectionNote { margin-block-end: .5rem; }
   .searchPanel { overflow: hidden; }
   .selection { padding: .65rem .875rem; }
-  .selection .controls > div { position: relative; }
-  .selection .controls > div::after {
-    content: "";
-    position: absolute;
-    inset-inline-end: .875rem;
-    inset-block-end: 1.25rem;
-    width: .4rem;
-    height: .4rem;
-    border: solid var(--ink);
-    border-width: 0 1.5px 1.5px 0;
-    transform: rotate(45deg);
-    pointer-events: none;
-  }
-  .selection select { appearance: none; padding-inline-end: 2.25rem; }
   .selection .loadStatus { margin-top: .5rem; }
   .selection .selectionNote { display: none; }
   .selection:has(.mobileAction) .loadStatus:not(:empty) { padding: .375rem .5rem; }
@@ -455,3 +440,16 @@
 @media (forced-colors: active) {
   .modes button[aria-pressed='true'] { border-bottom-color: Highlight; }
 }
+
+.routeSuggestions {
+  max-block-size: 12rem;
+  overflow-y: auto;
+  margin-block-start: .375rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+.routeSuggestions ul { margin: 0; padding: 0; list-style: none; }
+.routeSuggestions li, .routeSuggestions p { margin: 0; padding: .625rem .75rem; }
+.routeSuggestions li { cursor: pointer; overflow-wrap: anywhere; }
+.routeSuggestions li:hover, .routeSuggestions li[data-active=true] { background: var(--surface-alt); }
