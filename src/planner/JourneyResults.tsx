@@ -123,7 +123,7 @@ export function JourneyResults({ planner, onSelect }: { planner: Planner; onSele
             <details className={styles.stopDetails}>
               <summary>Detalles de abordaje y descenso</summary>
               {sections.map(section => <SectionDetails key={section.pattern_id} section={section} />)}
-              <p>Esta separación no representa una caminata comprobada. Los caminos pueden empezar o terminar hasta 15 m del lugar elegido; el acceso entre los puntos sigue sin confirmar.</p>
+              <p>El camino a pie puede empezar o terminar en una calle cercana al lugar elegido. La distancia mostrada corresponde al tramo dibujado en el mapa.</p>
             </details>
           </div>
         })}

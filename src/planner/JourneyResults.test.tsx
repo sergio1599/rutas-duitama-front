@@ -22,7 +22,7 @@ it('communicates operator, uncertainty and three distances without promising acc
   expect(details).not.toHaveAttribute('open')
   expect(details).toHaveTextContent('Abordaje sugerido')
   expect(screen.getByRole('button', { name: 'Ruta X1 · Sin documentar · sentido 1' })).toBeVisible()
-  expect(screen.getByRole('region')).toHaveTextContent('no representa una caminata comprobada')
+  expect(screen.getByRole('region')).toHaveTextContent('La distancia mostrada corresponde al tramo dibujado en el mapa')
   expect(screen.getByRole('region')).toHaveTextContent('9.0 m')
   expect(screen.getByRole('region')).toHaveTextContent('La búsqueda fue limitada')
   expect(screen.getByRole('region')).toHaveTextContent('no pudo comprobar todas las caminatas')

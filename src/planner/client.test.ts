@@ -123,12 +123,12 @@ it.each(['root', 'place', 'point'])('rejects unexpected places properties on %s'
  Object.assign(objects[level], {unexpected: true})
  expect(() => parsePlacesResult(body)).toThrow('Respuesta incompatible')
 })
-it('rejects query endpoint snapping beyond 15 m', () => {
+it('rejects query endpoint snapping beyond 75 m', () => {
  const body = structuredClone(examples.direct_responses[0])
- body.alternatives[0].legs[0].geometry.coordinates[0][1] += 0.0002
+ body.alternatives[0].legs[0].geometry.coordinates[0][1] += 0.0008
  expect(() => parsePlanResult(body, examples.direct_request)).toThrow()
 })
-it('accepts provider snapping up to 15 m at the original query endpoints', () => {
- const body=structuredClone(examples.direct_responses[0]);body.alternatives[0].legs[0].geometry.coordinates[0][1]+=0.00005
+it('accepts provider snapping near a public landmark', () => {
+ const body=structuredClone(examples.direct_responses[0]);body.alternatives[0].legs[0].geometry.coordinates[0][1]+=0.00045
  expect(parsePlanResult(body,examples.direct_request).outcome).toBe('ready')
 })

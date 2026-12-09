@@ -93,6 +93,8 @@ function readLeg(value: unknown, kind: 'walk' | 'bus') {
   return { coordinates, distance: leg.distance_m, provenance: leg.provenance }
 }
 
+const placeSnapLimitM = 75
+
 function validateWalk(value: unknown, start: Point, end: Point, max: number, startTolerance = 0.12, endTolerance = 0.12) {
   const { coordinates, distance, provenance } = readLeg(value, 'walk')
   text(obj(provenance, ['provider']).provider)
@@ -118,9 +120,9 @@ function validateDirect(value: unknown, query: DirectQuery, seenPatterns: Set<st
   const section = readSection(a)
   if (seenPatterns.has(section.entry.id) || !Array.isArray(a.legs) || a.legs.length !== 3) invalid()
   seenPatterns.add(section.entry.id)
-  validateWalk(a.legs[0], query.origin, section.boarding.walking_endpoint, query.max_walk_m, 15)
+  validateWalk(a.legs[0], query.origin, section.boarding.walking_endpoint, query.max_walk_m, placeSnapLimitM)
   validateBus(a.legs[1], section)
-  validateWalk(a.legs[2], section.alighting.walking_endpoint, query.destination, query.max_walk_m, 0.12, 15)
+  validateWalk(a.legs[2], section.alighting.walking_endpoint, query.destination, query.max_walk_m, 0.12, placeSnapLimitM)
   return id
 }
 
@@ -142,11 +144,11 @@ function validateTransfer(value: unknown, query: DirectQuery) {
   const first = readSection(obj(a.first, sectionKeys))
   const second = readSection(obj(a.second, sectionKeys))
   if (first.entry.route_code === second.entry.route_code || !Array.isArray(a.legs) || a.legs.length !== 5) invalid()
-  validateWalk(a.legs[0], query.origin, first.boarding.walking_endpoint, query.max_walk_m, 15)
+  validateWalk(a.legs[0], query.origin, first.boarding.walking_endpoint, query.max_walk_m, placeSnapLimitM)
   validateTransferBus(a.legs[1], first)
   validateWalk(a.legs[2], first.alighting.walking_endpoint, second.boarding.walking_endpoint, 300)
   validateTransferBus(a.legs[3], second)
-  validateWalk(a.legs[4], second.alighting.walking_endpoint, query.destination, query.max_walk_m, 0.12, 15)
+  validateWalk(a.legs[4], second.alighting.walking_endpoint, query.destination, query.max_walk_m, 0.12, placeSnapLimitM)
   return id
 }
 
