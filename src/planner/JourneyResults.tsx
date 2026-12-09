@@ -72,7 +72,9 @@ export function JourneyResults({ planner, onSelect }: { planner: Planner; onSele
   const groupId = useId()
   const message = state.status === 'loading' ? 'Buscando viajes…'
     : state.status === 'error' ? state.message
-    : state.status === 'ready' ? outcomes[state.result.outcome]
+    : state.status === 'ready' ? state.result.outcome === 'no_journey' && (state.result.search_limited || state.result.provider_incomplete)
+      ? 'No pudimos verificar un viaje completo entre estos puntos en esta búsqueda.'
+      : outcomes[state.result.outcome]
     : 'Elige el origen y el destino para buscar.'
   const options = state.status === 'ready' ? state.result.alternatives : []
   const groups = [
@@ -87,7 +89,9 @@ export function JourneyResults({ planner, onSelect }: { planner: Planner; onSele
     </div>
     {state.status === 'ready' && <>
       {(state.result.search_limited || state.result.provider_incomplete) && <div className={styles.searchNotice}>
-        {state.result.search_limited && <p>La búsqueda fue limitada; puede haber otras alternativas.</p>}
+        {state.result.search_limited && <p>{state.result.outcome === 'no_journey'
+          ? 'Evaluamos solo parte de las combinaciones posibles.'
+          : 'La búsqueda fue limitada; puede haber otras alternativas.'}</p>}
         {state.result.provider_incomplete && <p>El proveedor no pudo comprobar todas las caminatas.</p>}
       </div>}
       {groups.map(group => <div className={styles.alternativeGroup} key={group.kind}>
