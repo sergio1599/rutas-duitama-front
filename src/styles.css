@@ -92,12 +92,12 @@ button:disabled { cursor: default; }
 @media (prefers-reduced-motion: no-preference) {
   .radix-themes button,
   .radix-themes .leaflet-control-zoom a {
-    transition: scale 100ms var(--ease-out);
+    transition: scale var(--motion-fast) var(--ease-out);
   }
   .radix-themes button:not(:disabled):active:not(:focus-visible),
   .radix-themes .leaflet-control-zoom a:not(.leaflet-disabled):active:not(:focus-visible) {
-    scale: .97;
-    transition-duration: var(--motion-fast);
+    scale: .96;
+    transition-duration: 0ms;
   }
 }
 

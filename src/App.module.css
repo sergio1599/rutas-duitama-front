@@ -481,3 +481,14 @@
     }
   }
 }
+
+.menuToggle path { transform-origin: center; transform-box: view-box; }
+.menuToggle[aria-expanded=true] path:first-child { transform: rotate(45deg) translateY(6px); }
+.menuToggle[aria-expanded=true] path:nth-child(2) { opacity: 0; }
+.menuToggle[aria-expanded=true] path:last-child { transform: rotate(-45deg) translateY(-6px); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .menuToggle:not(:focus-visible) path {
+    transition: transform var(--motion-fast) var(--ease-out), opacity 100ms var(--ease-out);
+  }
+}

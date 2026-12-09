@@ -87,7 +87,7 @@ export default function App(): ReactElement {
             aria-label="Menú de navegación" aria-expanded={menuOpen} aria-controls="menu-movil"
             onClick={() => setMenuOpen(open => !open)}>
             <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <path d="M4 6h16M4 12h16M4 18h16" />
+              <path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" />
             </svg>
           </button>
           <a className={styles.brand} href={import.meta.env.BASE_URL} onClick={event => {
