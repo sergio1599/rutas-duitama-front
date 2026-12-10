@@ -340,7 +340,9 @@
     min-block-size: 0;
     overflow: hidden;
   }
-  .header { grid-row: 1; padding-top: env(safe-area-inset-top); position: relative; z-index: 1001; }
+  /* Sticky + opaque + full width: iOS 26+ home-screen apps then paint the status bar with the
+     header colour instead of blurring the top of the page. The mobile shell does not scroll. */
+  .header { grid-row: 1; padding-top: env(safe-area-inset-top); position: sticky; top: 0; z-index: 1001; }
   .headerContent {
     width: calc(100% - 1rem);
     display: grid;
@@ -532,4 +534,9 @@
   align-items: center;
   gap: .25rem;
   margin-inline-start: auto;
+}
+
+/* Installed app at tablet/desktop widths (iPad): same rule as the mobile header. */
+@media (display-mode: standalone) {
+  .header { position: sticky; top: 0; z-index: 1001; }
 }
