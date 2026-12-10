@@ -166,11 +166,13 @@ export const es = {
   },
   pwa: {
     install: 'Instalar app',
-    iosTitle: 'Instalar en iPhone o iPad',
-    iosIntro: 'Abre Rutas Duitama en Safari y sigue estos pasos:',
-    iosShare: 'Toca el botón Compartir.',
-    iosAdd: 'Elige «Añadir a pantalla de inicio».',
-    iosConfirm: 'Toca «Añadir» para confirmar.',
+    help: {
+      intro: 'Sigue estos pasos:',
+      'ios-safari': { title: 'Instalar en iPhone o iPad', steps: ['Toca el botón Compartir en la barra inferior de Safari.', 'Elige «Agregar a pantalla de inicio». Si no lo ves, desliza la lista hacia abajo.', 'Toca «Agregar».'] },
+      'ios-browser': { title: 'Instalar en iPhone o iPad', steps: ['Toca Compartir: está en la barra de direcciones o en el menú ⋯ del navegador.', 'Elige «Agregar a pantalla de inicio». Si no lo ves, desliza la lista hacia abajo.', 'Toca «Agregar».'] },
+      android: { title: 'Instalar en Android', steps: ['Abre el menú del navegador (⋮).', 'Elige «Instalar app» o «Agregar a la pantalla principal».', 'Confirma la instalación.'] },
+      'macos-safari': { title: 'Instalar en Mac', steps: ['En la barra de menús de Safari, abre Archivo.', 'Elige «Añadir al Dock».', 'Confirma con «Añadir».'] },
+    },
     close: 'Entendido',
     offline: 'Sin conexión. Puedes explorar los recorridos históricos',
     offlinePlanner: 'La búsqueda de lugares y de viajes requiere conexión. Tus datos se conservan para reintentar cuando vuelva.',

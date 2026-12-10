@@ -168,11 +168,13 @@ export const en: Messages = {
   },
   pwa: {
     install: 'Install app',
-    iosTitle: 'Install on iPhone or iPad',
-    iosIntro: 'Open Rutas Duitama in Safari and follow these steps:',
-    iosShare: 'Tap the Share button.',
-    iosAdd: 'Choose “Add to Home Screen”.',
-    iosConfirm: 'Tap “Add” to confirm.',
+    help: {
+      intro: 'Follow these steps:',
+      'ios-safari': { title: 'Install on iPhone or iPad', steps: ['Tap the Share button in Safari’s bottom bar.', 'Choose “Add to Home Screen”. If you don’t see it, scroll down the list.', 'Tap “Add”.'] },
+      'ios-browser': { title: 'Install on iPhone or iPad', steps: ['Tap Share: it is in the address bar or in the browser’s ⋯ menu.', 'Choose “Add to Home Screen”. If you don’t see it, scroll down the list.', 'Tap “Add”.'] },
+      android: { title: 'Install on Android', steps: ['Open the browser menu (⋮).', 'Choose “Install app” or “Add to Home screen”.', 'Confirm the installation.'] },
+      'macos-safari': { title: 'Install on Mac', steps: ['In Safari’s menu bar, open File.', 'Choose “Add to Dock”.', 'Confirm with “Add”.'] },
+    },
     close: 'Got it',
     offline: 'Offline. You can browse the historical routes',
     offlinePlanner: 'Place and trip search need a connection. Your entries are kept so you can retry when it returns.',

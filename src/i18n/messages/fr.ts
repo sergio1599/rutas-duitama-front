@@ -168,11 +168,13 @@ export const fr: Messages = {
   },
   pwa: {
     install: 'Installer l’app',
-    iosTitle: 'Installer sur iPhone ou iPad',
-    iosIntro: 'Ouvrez Rutas Duitama dans Safari et suivez ces étapes :',
-    iosShare: 'Touchez le bouton Partager.',
-    iosAdd: 'Choisissez « Sur l’écran d’accueil ».',
-    iosConfirm: 'Touchez « Ajouter » pour confirmer.',
+    help: {
+      intro: 'Suivez ces étapes :',
+      'ios-safari': { title: 'Installer sur iPhone ou iPad', steps: ['Touchez le bouton Partager dans la barre inférieure de Safari.', 'Choisissez « Sur l’écran d’accueil ». S’il n’apparaît pas, faites défiler la liste.', 'Touchez « Ajouter ».'] },
+      'ios-browser': { title: 'Installer sur iPhone ou iPad', steps: ['Touchez Partager : il se trouve dans la barre d’adresse ou dans le menu ⋯ du navigateur.', 'Choisissez « Sur l’écran d’accueil ». S’il n’apparaît pas, faites défiler la liste.', 'Touchez « Ajouter ».'] },
+      android: { title: 'Installer sur Android', steps: ['Ouvrez le menu du navigateur (⋮).', 'Choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ».', 'Confirmez l’installation.'] },
+      'macos-safari': { title: 'Installer sur Mac', steps: ['Dans la barre des menus de Safari, ouvrez Fichier.', 'Choisissez « Ajouter au Dock ».', 'Confirmez avec « Ajouter ».'] },
+    },
     close: 'Compris',
     offline: 'Hors ligne. Vous pouvez explorer les parcours historiques',
     offlinePlanner: 'La recherche de lieux et de trajets nécessite une connexion. Vos saisies sont conservées pour réessayer à son retour.',

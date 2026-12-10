@@ -10,13 +10,14 @@ const installIcon = (
   </svg>
 )
 
-/** Install action shared by the mobile menu and the desktop header; absent where installing is not possible. */
+/** Install action shared by the mobile menu and the desktop header: native prompt, or manual steps per platform; absent where installing is not possible. */
 export function PwaInstallButton({ pwa, className }: { pwa: Pwa; className?: string }): ReactElement | null {
   const { t } = useI18n()
   if (pwa.install === 'native') {
     return <button type="button" className={className} onClick={() => void pwa.promptInstall()}>{installIcon}{t.pwa.install}</button>
   }
-  if (pwa.install !== 'ios-help') return null
+  if (pwa.install !== 'help' || !pwa.help) return null
+  const help = t.pwa.help[pwa.help]
   return (
     <Dialog.Root>
       <Dialog.Trigger>
@@ -24,12 +25,10 @@ export function PwaInstallButton({ pwa, className }: { pwa: Pwa; className?: str
       </Dialog.Trigger>
       {/* Portals still bubble React events: keep Escape from also closing the mobile menu. */}
       <Dialog.Content maxWidth="26rem" onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation() }}>
-        <Dialog.Title>{t.pwa.iosTitle}</Dialog.Title>
-        <Dialog.Description size="2">{t.pwa.iosIntro}</Dialog.Description>
+        <Dialog.Title>{help.title}</Dialog.Title>
+        <Dialog.Description size="2">{t.pwa.help.intro}</Dialog.Description>
         <ol className={styles.steps}>
-          <li>{t.pwa.iosShare}</li>
-          <li>{t.pwa.iosAdd}</li>
-          <li>{t.pwa.iosConfirm}</li>
+          {help.steps.map(step => <li key={step}>{step}</li>)}
         </ol>
         <div className={styles.dialogActions}>
           <Dialog.Close><Button type="button">{t.pwa.close}</Button></Dialog.Close>
