@@ -111,6 +111,25 @@
 
 .modes button:focus-visible { outline-offset: -4px; }
 
+.installAction {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 2.75rem;
+  padding: .5rem .8rem;
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  background: transparent;
+  color: var(--ink);
+  font-size: .875rem;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.installAction svg { flex: 0 0 auto; width: 1.0625rem; height: 1.0625rem; }
+.installAction:hover { background: var(--surface-alt); }
+
 .themeToggle {
   display: grid;
   place-items: center;

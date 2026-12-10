@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test'
 
 const node = JSON.stringify(process.execPath)
 export default defineConfig({
-  testDir: './e2e', fullyParallel: false, workers: 1,
+  testDir: './e2e', testIgnore: 'pwa.spec.ts', fullyParallel: false, workers: 1,
   use: { baseURL: 'http://127.0.0.1:4175/piloto/', browserName: 'chromium', locale: 'es-CO', trace: 'retain-on-failure', serviceWorkers: 'block' },
   projects: [
     { name: 'desktop', use: { viewport: { width: 1280, height: 800 } } },

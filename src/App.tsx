@@ -16,6 +16,8 @@ import { JourneyForm } from './planner/JourneyForm'
 import { JourneyResults } from './planner/JourneyResults'
 import { optionJourney } from './planner/types'
 import type { Endpoint } from './planner/types'
+import { PwaInstallButton, PwaStatus } from './pwa/PwaControls'
+import { usePwa } from './pwa/usePwa'
 
 const themeIcons = {
   light: {
@@ -26,7 +28,10 @@ const themeIcons = {
   },
 }
 
-export default function App(): ReactElement {
+type AppProps = { pwaRegistration?: Promise<ServiceWorkerRegistration | undefined> }
+
+export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
+  const pwa = usePwa(pwaRegistration)
   const [mode, setMode] = useState<'explore'|'plan'>('plan')
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
@@ -127,6 +132,7 @@ export default function App(): ReactElement {
               {t.app.explore}
             </button>
           </nav>
+          <PwaInstallButton pwa={pwa} className={styles.installAction} />
           </div>
           <div className={styles.headerTools}>
             <LanguageSwitcher />
@@ -139,6 +145,7 @@ export default function App(): ReactElement {
             </button>
           </div>
         </div>
+        <PwaStatus pwa={pwa} />
       </header>
       <main className={styles.main} id="contenido" tabIndex={-1}>
         <div className={styles.intro}>
@@ -198,7 +205,7 @@ export default function App(): ReactElement {
                   <div><dt>{t.app.destination}</dt><dd>{planner.state.destination.chosen?.label}</dd></div>
                 </dl>
               </section>
-            ) : <JourneyForm planner={planner} picking={picking} onPick={endpoint => {
+            ) : <JourneyForm planner={planner} online={pwa.online} picking={picking} onPick={endpoint => {
               if (!endpoint) {
                 stopPicking()
                 return

@@ -1,0 +1,62 @@
+import { Button, Dialog } from '@radix-ui/themes'
+import type { ReactElement } from 'react'
+import { useI18n } from '../i18n'
+import styles from './PwaControls.module.css'
+import type { Pwa } from './usePwa'
+
+const installIcon = (
+  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 3v12m-4.5-4.5L12 15l4.5-4.5M5 19h14" />
+  </svg>
+)
+
+/** Install action shared by the mobile menu and the desktop header; absent where installing is not possible. */
+export function PwaInstallButton({ pwa, className }: { pwa: Pwa; className?: string }): ReactElement | null {
+  const { t } = useI18n()
+  if (pwa.install === 'native') {
+    return <button type="button" className={className} onClick={() => void pwa.promptInstall()}>{installIcon}{t.pwa.install}</button>
+  }
+  if (pwa.install !== 'ios-help') return null
+  return (
+    <Dialog.Root>
+      <Dialog.Trigger>
+        <button type="button" className={className}>{installIcon}{t.pwa.install}</button>
+      </Dialog.Trigger>
+      {/* Portals still bubble React events: keep Escape from also closing the mobile menu. */}
+      <Dialog.Content maxWidth="26rem" onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation() }}>
+        <Dialog.Title>{t.pwa.iosTitle}</Dialog.Title>
+        <Dialog.Description size="2">{t.pwa.iosIntro}</Dialog.Description>
+        <ol className={styles.steps}>
+          <li>{t.pwa.iosShare}</li>
+          <li>{t.pwa.iosAdd}</li>
+          <li>{t.pwa.iosConfirm}</li>
+        </ol>
+        <div className={styles.dialogActions}>
+          <Dialog.Close><Button type="button">{t.pwa.close}</Button></Dialog.Close>
+        </div>
+      </Dialog.Content>
+    </Dialog.Root>
+  )
+}
+
+/**
+ * Connection and update notices, rendered once below the header. The live region stays
+ * mounted (empty while online) so screen readers announce text added to it.
+ */
+export function PwaStatus({ pwa }: { pwa: Pwa }): ReactElement {
+  const { t } = useI18n()
+  return (
+    <div className={styles.status} aria-live="polite">
+      {!pwa.online && <p className={styles.notice}>{t.pwa.offline}</p>}
+      {pwa.update !== 'none' && (
+        <div className={styles.update} role="region" aria-label={t.pwa.updateAvailable}>
+          <p className={styles.updateText}>
+            <span>{t.pwa.updateAvailable}</span>
+            {pwa.update === 'close-others' && <span role="alert">{t.pwa.closeOtherTabs}</span>}
+          </p>
+          <Button type="button" size="2" disabled={pwa.update === 'updating'} onClick={pwa.applyUpdate}>{t.pwa.update}</Button>
+        </div>
+      )}
+    </div>
+  )
+}

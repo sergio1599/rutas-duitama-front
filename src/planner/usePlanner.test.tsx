@@ -112,3 +112,34 @@ it('editing origin preserves an independent destination search and confirmed ori
  await act(async()=>{pending[0].respond(new Response(JSON.stringify(examples.places_response)));pending[1].respond(new Response(JSON.stringify(examples.places_response)))})
  expect(result.current.state.origin.places).toEqual([]);expect(result.current.state.destination.places).toHaveLength(1)
 })
+it('skips the reverse label offline and fetches it once the connection returns', async () => {
+ const fetch = vi.fn(async()=>new Response(JSON.stringify({schema_version:1,label:'Calle ejemplo',approximate:true})))
+ vi.stubGlobal('fetch',fetch)
+ const onLine = vi.spyOn(navigator,'onLine','get').mockReturnValue(false)
+ try {
+  const {result}=renderHook(()=>usePlanner())
+  act(()=>result.current.choose('origin',{id:'map-origin',label:'Punto seleccionado',point:examples.direct_request.origin}))
+  await act(async()=>{})
+  expect(fetch).not.toHaveBeenCalled()
+  expect(result.current.state.origin.text).toBe('Punto seleccionado')
+  onLine.mockReturnValue(true)
+  await act(async()=>{window.dispatchEvent(new Event('online'))})
+  await waitFor(()=>expect(result.current.state.origin.text).toBe('Cerca de Calle ejemplo (aprox.)'))
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(result.current.state.origin.chosen?.point).toEqual(examples.direct_request.origin)
+ } finally { onLine.mockRestore() }
+})
+it('drops a pending offline reverse label when the place changes before reconnecting', async () => {
+ const fetch = vi.fn(async()=>new Response(JSON.stringify({schema_version:1,label:'Viejo',approximate:true})))
+ vi.stubGlobal('fetch',fetch)
+ const onLine = vi.spyOn(navigator,'onLine','get').mockReturnValue(false)
+ try {
+  const {result}=renderHook(()=>usePlanner())
+  act(()=>result.current.choose('origin',{id:'map-origin',label:'Punto seleccionado',point:examples.direct_request.origin}))
+  act(()=>result.current.edit('origin','Otra calle'))
+  onLine.mockReturnValue(true)
+  await act(async()=>{window.dispatchEvent(new Event('online'))})
+  expect(fetch).not.toHaveBeenCalled()
+  expect(result.current.state.origin.text).toBe('Otra calle')
+ } finally { onLine.mockRestore() }
+})

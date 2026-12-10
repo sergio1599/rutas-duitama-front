@@ -12,8 +12,9 @@ type Props = {
  onPick?: (endpoint: Endpoint) => void
  extraAction?: ReactNode
  extraStatus?: string
+ online?: boolean
 }
-export function PlaceInput({ planner, endpoint, picking, onPick, extraAction, extraStatus }: Props) {
+export function PlaceInput({ planner, endpoint, picking, onPick, extraAction, extraStatus, online = true }: Props) {
  const { t } = useI18n()
  const origin = endpoint === 'origin'
  const s = planner.state[endpoint], label = origin ? t.app.origin : t.app.destination
@@ -21,11 +22,12 @@ export function PlaceInput({ planner, endpoint, picking, onPick, extraAction, ex
  const [dismissedRevision,setDismissedRevision] = useState<number|null>(null)
  const active = highlight?.revision === s.revision ? highlight.index : -1
  const search = useRef(planner.search); search.current = planner.search
+ // Reconnecting re-runs the pending search with the text already typed.
  useEffect(()=>{
-  if (s.chosen || s.text.trim().length < 3) return
+  if (!online || s.chosen || s.text.trim().length < 3) return
   const timer = setTimeout(()=>void search.current(endpoint),400)
   return ()=>clearTimeout(timer)
- },[endpoint,s.text,s.chosen,s.revision])
+ },[endpoint,s.text,s.chosen,s.revision,online])
  const expanded = !!s.places.length && !s.chosen && dismissedRevision!==s.revision
  function select(place: Place) {
   setHighlight(null)

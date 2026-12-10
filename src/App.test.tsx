@@ -331,3 +331,25 @@ it('retains the same map while opening planner and returning to explorer', async
  expect(screen.getByLabelText('Origen')).toBeVisible()
  expect(document.querySelector('.leaflet-container')).toBe(map)
 })
+
+it('tells offline visitors the historical explorer still works and keeps the planner editable', () => {
+  controlledHttp()
+  const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  try {
+    render(<App />)
+    expect(screen.getAllByText('Sin conexión. Puedes explorar los recorridos históricos')).toHaveLength(1)
+    expect(screen.getByRole('combobox', { name: 'Origen' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Buscar viajes' })).toHaveAccessibleDescription(/requiere conexión/)
+    onLine.mockReturnValue(true)
+    act(() => { window.dispatchEvent(new Event('online')) })
+    expect(screen.queryByText('Sin conexión. Puedes explorar los recorridos históricos')).toBeNull()
+  } finally {
+    onLine.mockRestore()
+  }
+})
+
+it('offers no install action where the browser cannot install', () => {
+  controlledHttp()
+  render(<App />)
+  expect(screen.queryByRole('button', { name: 'Instalar app' })).toBeNull()
+})

@@ -4,6 +4,7 @@ node_modules/
 # Compilación y cachés
 dist/
 dist-e2e/
+dist-pwa-e2e/
 dist-ssr/
 .vite/
 *.tsbuildinfo
