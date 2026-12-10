@@ -25,6 +25,24 @@ En PowerShell puede usarse `npm.cmd` si `npm.ps1` interfiere con los argumentos.
 
 La selección inicial es A3-1 cuando existe; de lo contrario, el primer sentido en orden natural. Cambiar la ruta selecciona su primer sentido disponible, 1 antes de 2. El mapa conserva una sola instancia y una sola línea. Carga, error o revisión pendiente retiran el trazado anterior; una respuesta tardía no lo restaura. Hay reintentos separados para catálogo y geometría. Un catálogo vacío muestra un estado explícito y el mapa sin línea.
 
+## Arranque local con la API
+
+Para que funcionen la búsqueda de lugares y los viajes, el frontend necesita el backend en marcha (ver «Arranque local de la API» en [rutas-duitama-back](https://github.com/sergio1599/rutas-duitama-back)). Sin la API el explorador de recorridos históricos sigue funcionando.
+
+1. `npm ci`
+2. Crea `.env.local` (ignorado por Git) a partir de `.env.example`:
+
+   ```sh
+   VITE_API_BASE_URL=http://127.0.0.1:8000/
+   VITE_CARTO_BASEMAPS_KEY=<tu clave de CARTO Basemaps>
+   ```
+
+3. `npm run dev` y abre http://localhost:5173/.
+
+- `VITE_API_BASE_URL` debe apuntar a la API; el backend debe permitir el origen del frontend en `API_ALLOWED_ORIGINS` (`http://localhost:5173`). Si entras por `127.0.0.1` en vez de `localhost`, agrégalo allí.
+- Sin `VITE_CARTO_BASEMAPS_KEY` el mapa usa OpenStreetMap. Con la clave se activan Positron (tema claro) y Dark Matter (oscuro). Vite lee las variables al arrancar: **reinicia `npm run dev` tras cambiar `.env.local`** y recarga con Ctrl+F5.
+- `ORS_API_KEY` pertenece solo al backend; nunca la pongas en variables `VITE_`.
+
 ## Datos locales y contrato
 
 `public/data/catalog/` contiene el catálogo completo y los 52 GeoJSON candidatos, copiados byte por byte del backend `sergio1599/rutas-duitama-back`, commit `8d70082d0cfc083880a9472f35d4f37b9e6bc387`. El [manifiesto](public/data/catalog/manifest.json) fija ese commit y el SHA256 del catálogo. La fuente original es `jhergon/jhergon.github.io`, commit `3c09710127d387425898de578a0a91134b2f221e`; es un commit distinto del de implementación backend.
