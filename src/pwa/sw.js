@@ -58,3 +58,18 @@ self.addEventListener('fetch', event => {
     return cached ?? fetch(event.request)
   })())
 })
+
+// Only the page's "Actualizar" click sends this. With other app windows open, swapping
+// versions under them could mix catalog files, so ask the user to close them first.
+self.addEventListener('message', event => {
+  if (event.data?.type !== 'REQUEST_UPDATE') return
+  const port = event.ports[0]
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    if (windows.filter(client => client.url.startsWith(SCOPE)).length > 1) {
+      port?.postMessage({ type: 'CLOSE_OTHER_TABS' })
+      return
+    }
+    await self.skipWaiting()
+  })())
+})

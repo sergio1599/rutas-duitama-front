@@ -1,5 +1,6 @@
 import { expect, test as base } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { selectMode } from './navigation'
 
@@ -75,7 +76,7 @@ test('reopens offline after the first online load and shows a route never opened
   await page.getByRole('combobox', { name: 'Ruta histórica' }).press('Enter')
   await selector.fill('A10-2')
   await selector.press('Enter')
-  await expect(page.getByRole('status')).toContainText('A10-2 disponible')
+  await expect(page.getByText('Recorrido A10-2 disponible')).toBeVisible()
   await expect(page.locator('section[aria-labelledby="details-heading"]')).toContainText('A10-2')
   await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(1)
   // Catalog, manifest and the unopened GeoJSON pass the app's SHA256 checks straight from Cache Storage.
@@ -147,4 +148,118 @@ test('a failed precache download keeps the worker from activating', async ({ pag
   })
   expect(state).toBe('redundant')
   expect(await cachedUrls(page)).toEqual([])
+})
+
+async function openMenuIfCollapsed(page: Page) {
+  const menu = page.getByRole('button', { name: 'Menú de navegación' })
+  if (await menu.isVisible() && await menu.getAttribute('aria-expanded') === 'false') await menu.click()
+}
+
+test('offline planner keeps typed places and searches again once the connection returns', async ({ page, context }) => {
+  const apiRequests: string[] = []
+  context.on('request', request => { if (request.url().startsWith(apiOrigin)) apiRequests.push(request.url()) })
+  await page.goto('./')
+  await waitForControl(page)
+  await context.setOffline(true)
+  await expect(page.getByText('Sin conexión. Puedes explorar los recorridos históricos')).toHaveCount(1)
+  const origin = page.getByRole('combobox', { name: 'Origen' })
+  await origin.fill('Parque principal')
+  await expect(origin).toBeEditable()
+  await page.waitForTimeout(800)
+  expect(apiRequests).toEqual([])
+  await expect(page.getByRole('button', { name: 'Buscar viajes' })).toBeDisabled()
+  await expect(page.getByText(/La búsqueda de lugares y de viajes requiere conexión/)).toBeVisible()
+  await context.setOffline(false)
+  await expect(page.getByText('Sin conexión. Puedes explorar los recorridos históricos')).toHaveCount(0)
+  await expect.poll(() => apiRequests.length).toBeGreaterThan(0)
+  await expect(origin).toHaveValue('Parque principal')
+})
+
+test('install action uses the browser prompt once and disappears after a dismissal', async ({ page }) => {
+  await page.goto('./')
+  await expect(page.getByRole('button', { name: 'Instalar app' })).toHaveCount(0)
+  await page.evaluate(() => {
+    const event = new Event('beforeinstallprompt', { cancelable: true }) as Event & { prompt: () => Promise<void>, userChoice: Promise<unknown> }
+    const record = window as unknown as { prompts: number }
+    record.prompts = 0
+    event.prompt = async () => { record.prompts += 1 }
+    event.userChoice = Promise.resolve({ outcome: 'dismissed', platform: 'web' })
+    window.dispatchEvent(event)
+  })
+  await openMenuIfCollapsed(page)
+  const install = page.getByRole('button', { name: 'Instalar app' })
+  await expect(install).toBeVisible()
+  await install.click()
+  expect(await page.evaluate(() => (window as unknown as { prompts: number }).prompts)).toBe(1)
+  await expect(install).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Explorar rutas' })).toBeVisible()
+})
+
+test('an update waits for the click, asks to close other tabs, then reloads once into the new version', async ({ page, context }) => {
+  await page.goto('./')
+  await waitForControl(page)
+  const oldCaches = await page.evaluate(() => caches.keys())
+  expect(oldCaches).toHaveLength(1)
+  const origin = page.getByRole('combobox', { name: 'Origen' })
+  await origin.fill('Parque principal')
+  const other = await context.newPage()
+  await other.goto('./')
+  await waitForControl(other)
+
+  // Deploy a new build of the worker on the preview server: same files, different version.
+  // Routes cannot intercept the worker script's update check, so the file changes on disk.
+  const worker = 'dist-pwa-e2e/sw.js'
+  const deployed = readFileSync(worker, 'utf8')
+  writeFileSync(worker, deployed.replace(/"version":"([0-9a-f]+)"/, '"version":"$1-next"'))
+  try {
+  await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration())!.update() })
+  const update = page.getByRole('button', { name: 'Actualizar' })
+  await expect(page.getByText('Actualización disponible')).toBeVisible({ timeout: 15000 })
+  await expect(other.getByText('Actualización disponible')).toBeVisible({ timeout: 15000 })
+
+  let loads = 0
+  page.on('load', () => { loads += 1 })
+  await update.click()
+  await expect(page.getByRole('alert')).toContainText('Cierra las otras pestañas de Rutas Duitama')
+  await expect(update).toBeEnabled()
+  // Nothing reloaded: the form and the controlling (old) catalog stay in place.
+  expect(loads).toBe(0)
+  await expect(origin).toHaveValue('Parque principal')
+  expect(await page.evaluate(() => navigator.serviceWorker.controller?.state)).toBe('activated')
+  const both = await page.evaluate(() => caches.keys())
+  expect(both).toEqual(expect.arrayContaining(oldCaches))
+  expect(both).toHaveLength(2)
+  await expect(other.getByRole('combobox', { name: 'Origen' })).toBeEditable()
+
+  await other.close()
+  await update.click()
+  await expect.poll(() => loads, { timeout: 15000 }).toBe(1)
+  await waitForControl(page)
+  const remaining = await page.evaluate(() => caches.keys())
+  expect(remaining).toHaveLength(1)
+  expect(remaining[0]).toMatch(/-next$/)
+  await expect(page.getByText('Actualización disponible')).toHaveCount(0)
+  await page.waitForTimeout(500)
+  expect(loads).toBe(1)
+  } finally {
+    writeFileSync(worker, deployed)
+  }
+})
+
+test.describe('on iPhone Safari', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' })
+
+  test('install help opens and closes from the keyboard and returns focus', async ({ page }) => {
+    await page.goto('./')
+    await openMenuIfCollapsed(page)
+    const install = page.getByRole('button', { name: 'Instalar app' })
+    await install.focus()
+    await page.keyboard.press('Enter')
+    const dialog = page.getByRole('dialog', { name: 'Instalar en iPhone o iPad' })
+    await expect(dialog).toBeVisible()
+    await expect(dialog).toContainText('Añadir a pantalla de inicio')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(install).toBeFocused()
+  })
 })

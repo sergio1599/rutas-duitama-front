@@ -10,9 +10,11 @@ type Props = {
   planner: Planner
   picking?: Endpoint | null
   onPick?: (endpoint: Endpoint | null) => void
+  /** Offline: fields stay editable but no place or trip request is dispatched. */
+  online?: boolean
 }
 
-export function JourneyForm({ planner, picking, onPick }: Props) {
+export function JourneyForm({ planner, picking, onPick, online = true }: Props) {
   const { t } = useI18n()
   const [locationMessage, setLocationMessage] = useState('')
   const locationGeneration = useRef(0)
@@ -64,10 +66,10 @@ export function JourneyForm({ planner, picking, onPick }: Props) {
       </div>
       <div className={styles.formBody}>
       <div className={styles.endpoints}>
-        <PlaceInput planner={planner} endpoint="origin" onPick={onPick} picking={picking}
+        <PlaceInput planner={planner} endpoint="origin" onPick={onPick} picking={picking} online={online}
           extraAction={<Button type="button" variant="ghost" className={styles.secondaryAction} aria-label={t.planner.useMyLocation} onClick={locate}>{t.planner.myLocation}</Button>}
           extraStatus={locationMessage} />
-        <PlaceInput planner={planner} endpoint="destination" onPick={onPick} picking={picking} />
+        <PlaceInput planner={planner} endpoint="destination" onPick={onPick} picking={picking} online={online} />
       </div>
       {picking && <Button type="button" variant="outline" className={styles.cancelPick} onClick={() => onPick?.(null)}>{t.planner.cancelMapPick}</Button>}
       <details className={styles.privacy}>
@@ -76,7 +78,9 @@ export function JourneyForm({ planner, picking, onPick }: Props) {
       </details>
       </div>
       <div className={styles.formActions}>
-        <Button type="button" className={styles.searchButton} disabled={!origin.chosen || !destination.chosen || status === 'loading'} onClick={() => void planner.plan()}>
+        {!online && <p id="planner-offline" className={styles.offlineNote}>{t.pwa.offlinePlanner}</p>}
+        <Button type="button" className={styles.searchButton} aria-describedby={online ? undefined : 'planner-offline'}
+          disabled={!online || !origin.chosen || !destination.chosen || status === 'loading'} onClick={() => void planner.plan()}>
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
             <circle cx="10.5" cy="10.5" r="5.5" />
             <path d="m15 15 4 4" />

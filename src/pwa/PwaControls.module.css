@@ -1,0 +1,44 @@
+.status:empty, .status:not(:has(> :not([hidden]))) { display: none; }
+
+.status {
+  display: grid;
+  gap: .5rem;
+  width: min(calc(100% - 2 * var(--shell-gutter, 1rem)), 88rem);
+  margin-inline: auto;
+  padding-block: .5rem;
+}
+
+.notice, .update {
+  margin: 0;
+  padding: .5rem .75rem;
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-control);
+  background: var(--warning);
+  color: var(--warning-ink);
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.notice[hidden] { display: none; }
+
+.update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem .75rem;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.updateText { display: grid; gap: .125rem; margin: 0; }
+.updateText span + span { font-weight: 500; }
+
+.steps { margin: 1rem 0; padding-inline-start: 1.25rem; display: grid; gap: .375rem; }
+.dialogActions { display: flex; justify-content: flex-end; }
+
+@media (max-width: 51.99rem) {
+  .status { width: calc(100% - 1rem); padding-block: .375rem; }
+}

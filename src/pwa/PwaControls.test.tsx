@@ -1,0 +1,93 @@
+import { Theme } from '@radix-ui/themes'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { setLang } from '../i18n'
+import { PwaInstallButton, PwaStatus } from './PwaControls'
+import type { Pwa } from './usePwa'
+
+function pwa(overrides: Partial<Pwa> = {}): Pwa {
+  return { install: 'unavailable', promptInstall: vi.fn(async () => {}), online: true, update: 'none', applyUpdate: vi.fn(), ...overrides }
+}
+
+const inTheme = (node: React.ReactNode) => render(<Theme>{node}</Theme>)
+
+describe('PwaInstallButton', () => {
+  it('renders nothing when installing is unavailable or already done', () => {
+    const { container, rerender } = inTheme(<PwaInstallButton pwa={pwa()} />)
+    expect(screen.queryByRole('button')).toBeNull()
+    rerender(<Theme><PwaInstallButton pwa={pwa({ install: 'installed' })} /></Theme>)
+    expect(container.querySelector('button')).toBeNull()
+  })
+
+  it('opens the native prompt from the install action', () => {
+    const state = pwa({ install: 'native' })
+    inTheme(<PwaInstallButton pwa={state} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Instalar app' }))
+    expect(state.promptInstall).toHaveBeenCalledTimes(1)
+  })
+
+  it('explains Add to Home Screen on iOS and returns focus to the action when closed', async () => {
+    inTheme(<PwaInstallButton pwa={pwa({ install: 'ios-help' })} />)
+    const trigger = screen.getByRole('button', { name: 'Instalar app' })
+    trigger.focus()
+    fireEvent.click(trigger)
+    const dialog = await screen.findByRole('dialog', { name: 'Instalar en iPhone o iPad' })
+    expect(within(dialog).getByText(/Compartir/)).toBeVisible()
+    expect(within(dialog).getByText(/Añadir a pantalla de inicio/)).toBeVisible()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Entendido' }))
+    await act(async () => {})
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(trigger).toHaveFocus())
+  })
+
+  it('closes the iOS help with Escape without closing the menu that contains the action', async () => {
+    const menuKeys = vi.fn()
+    inTheme(<div onKeyDown={event => menuKeys(event.key)}><PwaInstallButton pwa={pwa({ install: 'ios-help' })} /></div>)
+    fireEvent.click(screen.getByRole('button', { name: 'Instalar app' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    await act(async () => {})
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(menuKeys).not.toHaveBeenCalledWith('Escape')
+  })
+})
+
+describe('PwaStatus', () => {
+  it('stays silent while online with no update', () => {
+    const { container } = inTheme(<PwaStatus pwa={pwa()} />)
+    expect(container.textContent).toBe('')
+  })
+
+  it('announces offline exploration once', () => {
+    inTheme(<PwaStatus pwa={pwa({ online: false })} />)
+    expect(screen.getAllByText('Sin conexión. Puedes explorar los recorridos históricos')).toHaveLength(1)
+    expect(screen.getByRole('status')).toHaveTextContent('Sin conexión')
+  })
+
+  it('applies an available update only from the Actualizar button', () => {
+    const state = pwa({ update: 'available' })
+    inTheme(<PwaStatus pwa={state} />)
+    expect(screen.getByText('Actualización disponible')).toBeVisible()
+    expect(state.applyUpdate).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }))
+    expect(state.applyUpdate).toHaveBeenCalledTimes(1)
+  })
+
+  it('disables the button while the update is processed', () => {
+    inTheme(<PwaStatus pwa={pwa({ update: 'updating' })} />)
+    expect(screen.getByRole('button', { name: 'Actualizar' })).toBeDisabled()
+  })
+
+  it('asks to close other tabs and allows a retry', () => {
+    inTheme(<PwaStatus pwa={pwa({ update: 'close-others' })} />)
+    expect(screen.getByText(/Cierra las otras pestañas de Rutas Duitama/)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Actualizar' })).toBeEnabled()
+  })
+
+  it('follows the active language', () => {
+    act(() => setLang('en'))
+    inTheme(<PwaStatus pwa={pwa({ online: false, update: 'available' })} />)
+    expect(screen.getByRole('button', { name: 'Update' })).toBeVisible()
+    expect(screen.getByText(/Offline/)).toBeVisible()
+  })
+})

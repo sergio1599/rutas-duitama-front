@@ -9,5 +9,5 @@ import './styles.css'
 const root = document.getElementById('root')
 if (!root) throw new Error('No se encontró el contenedor de la aplicación')
 
-createRoot(root).render(<StrictMode><App /></StrictMode>)
-void registerPwa()
+const pwaRegistration = registerPwa()
+createRoot(root).render(<StrictMode><App pwaRegistration={pwaRegistration} /></StrictMode>)
