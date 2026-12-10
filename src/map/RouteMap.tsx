@@ -1,8 +1,8 @@
 import { operatorFamily, operatorName } from '../data/routeOperators'
 import { Button } from '@radix-ui/themes'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ReactElement } from 'react'
-import { MapContainer, Polyline } from 'react-leaflet'
+import { MapContainer, Polyline, useMap } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { HistoricalRoute } from '../data/types'
 import { defaultMapCenter, defaultMapZoom, MapEffects, MapPickControl, RecenterMapControl } from './MapEffects'
@@ -12,6 +12,29 @@ import type { Point } from '../planner/types'
 import { TileLayerStatus } from './TileLayerStatus'
 import type { Basemap, MapAppearance } from './config'
 import styles from '../components/RouteViewport.module.css'
+
+function DesktopWheelZoom() {
+  const map = useMap()
+
+  useEffect(() => {
+    const desktopPointer = window.matchMedia?.('(min-width: 52rem) and (hover: hover) and (pointer: fine)')
+    if (!desktopPointer) return
+
+    const sync = () => {
+      if (desktopPointer.matches) map.scrollWheelZoom.enable()
+      else map.scrollWheelZoom.disable()
+    }
+
+    sync()
+    desktopPointer.addEventListener('change', sync)
+    return () => {
+      desktopPointer.removeEventListener('change', sync)
+      map.scrollWheelZoom.disable()
+    }
+  }, [map])
+
+  return null
+}
 
 export function RouteMap({ route, plannerOverlay, onPick = () => {}, basemap, appearance }: { route: HistoricalRoute | null; basemap: Basemap; appearance: MapAppearance; plannerOverlay?: PlannerOverlay; onPick?: (point: Point) => void }): ReactElement {
   const [fitRequest, setFitRequest] = useState(0)
@@ -44,6 +67,7 @@ export function RouteMap({ route, plannerOverlay, onPick = () => {}, basemap, ap
       </div>
     </div>
     <MapContainer center={defaultMapCenter} zoom={defaultMapZoom} className={styles.map} scrollWheelZoom={false}>
+      <DesktopWheelZoom />
       <TileLayerStatus key={`${appearance}:${basemap.url}`} basemap={basemap} />
       {!plannerOverlay && positions && <Polyline className={family ? `historical-line operator-line-${family}` : 'historical-line'} positions={positions} pathOptions={{ weight: 5, opacity: 1 }} />}
       {plannerOverlay && <PlannerLayers overlay={plannerOverlay} onPick={onPick} />}
