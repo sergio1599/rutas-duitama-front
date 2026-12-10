@@ -10,6 +10,7 @@
     "dev": "vite",
     "preview": "vite preview",
     "test:e2e": "playwright test",
+    "test:pwa": "playwright test --config playwright.pwa.config.ts",
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "test": "vitest run",
