@@ -6,7 +6,7 @@ import { PwaInstallButton, PwaStatus } from './PwaControls'
 import type { Pwa } from './usePwa'
 
 function pwa(overrides: Partial<Pwa> = {}): Pwa {
-  return { install: 'unavailable', promptInstall: vi.fn(async () => {}), online: true, update: 'none', applyUpdate: vi.fn(), ...overrides }
+  return { install: 'unavailable', help: null, promptInstall: vi.fn(async () => {}), online: true, update: 'none', applyUpdate: vi.fn(), ...overrides }
 }
 
 const inTheme = (node: React.ReactNode) => render(<Theme>{node}</Theme>)
@@ -27,22 +27,34 @@ describe('PwaInstallButton', () => {
   })
 
   it('explains Add to Home Screen on iOS and returns focus to the action when closed', async () => {
-    inTheme(<PwaInstallButton pwa={pwa({ install: 'ios-help' })} />)
+    inTheme(<PwaInstallButton pwa={pwa({ install: 'help', help: 'ios-safari' })} />)
     const trigger = screen.getByRole('button', { name: 'Instalar app' })
     trigger.focus()
     fireEvent.click(trigger)
     const dialog = await screen.findByRole('dialog', { name: 'Instalar en iPhone o iPad' })
-    expect(within(dialog).getByText(/Compartir/)).toBeVisible()
-    expect(within(dialog).getByText(/Añadir a pantalla de inicio/)).toBeVisible()
+    expect(within(dialog).getByText(/barra inferior de Safari/)).toBeVisible()
+    expect(within(dialog).getByText(/Agregar a pantalla de inicio/)).toBeVisible()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Entendido' }))
     await act(async () => {})
     expect(screen.queryByRole('dialog')).toBeNull()
     await waitFor(() => expect(trigger).toHaveFocus())
   })
 
+  it.each([
+    ['ios-browser', 'Instalar en iPhone o iPad', [/barra de direcciones o en el menú ⋯/, /Agregar a pantalla de inicio/]],
+    ['android', 'Instalar en Android', [/menú del navegador \(⋮\)/, /Instalar app.*Agregar a la pantalla principal/]],
+    ['macos-safari', 'Instalar en Mac', [/Archivo/, /Añadir al Dock/]],
+  ] as const)('shows the %s steps', async (help, title, steps) => {
+    inTheme(<PwaInstallButton pwa={pwa({ install: 'help', help })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Instalar app' }))
+    const dialog = await screen.findByRole('dialog', { name: title })
+    for (const step of steps) expect(within(dialog).getByText(step)).toBeVisible()
+    expect(within(dialog).queryByText(/Abre Rutas Duitama en Safari/)).toBeNull()
+  })
+
   it('closes the iOS help with Escape without closing the menu that contains the action', async () => {
     const menuKeys = vi.fn()
-    inTheme(<div onKeyDown={event => menuKeys(event.key)}><PwaInstallButton pwa={pwa({ install: 'ios-help' })} /></div>)
+    inTheme(<div onKeyDown={event => menuKeys(event.key)}><PwaInstallButton pwa={pwa({ install: 'help', help: 'ios-safari' })} /></div>)
     fireEvent.click(screen.getByRole('button', { name: 'Instalar app' }))
     const dialog = await screen.findByRole('dialog')
     fireEvent.keyDown(dialog, { key: 'Escape' })

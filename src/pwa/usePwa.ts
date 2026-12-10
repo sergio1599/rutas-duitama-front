@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
-export type InstallState = 'native' | 'ios-help' | 'unavailable' | 'installed'
+export type InstallState = 'native' | 'help' | 'unavailable' | 'installed'
+/** Which manual steps to show where the browser has no install prompt. */
+export type InstallHelp = 'ios-safari' | 'ios-browser' | 'android' | 'macos-safari'
 export type UpdateState = 'none' | 'available' | 'updating' | 'close-others'
 export type Pwa = {
   install: InstallState
+  help: InstallHelp | null
   promptInstall: () => Promise<void>
   online: boolean
   update: UpdateState
@@ -36,14 +39,22 @@ function isStandalone(): boolean {
   return window.matchMedia?.(standaloneQuery).matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
 }
 
-function isIos(): boolean {
-  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+// iOS 16.4+ lets every browser add to the home screen from its share sheet; Android browsers
+// offer it from their menu; Safari 17+ on macOS adds web apps to the Dock. Desktop Firefox cannot.
+function manualHelp(): InstallHelp | null {
+  const agent = navigator.userAgent
+  const ios = /iPad|iPhone|iPod/.test(agent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  if (ios) return /CriOS|EdgiOS|FxiOS|OPiOS/.test(agent) ? 'ios-browser' : 'ios-safari'
+  if (/Android/.test(agent)) return 'android'
+  const safari = /Macintosh/.test(agent) && /Safari\//.test(agent) && !/Chrome|Chromium|Edg|Firefox|OPR/.test(agent)
+  const version = Number(agent.match(/Version\/(\d+)/)?.[1] ?? 0)
+  return safari && version >= 17 ? 'macos-safari' : null
 }
 
 function installState(): InstallState {
   if (appInstalled || isStandalone()) return 'installed'
   if (deferredPrompt) return 'native'
-  return isIos() ? 'ios-help' : 'unavailable'
+  return manualHelp() ? 'help' : 'unavailable'
 }
 
 function subscribeInstall(listener: () => void) {
@@ -136,5 +147,5 @@ export function usePwa(
     waiting.postMessage({ type: 'REQUEST_UPDATE' }, [channel.port2])
   }, [])
 
-  return { install, promptInstall, online, update, applyUpdate }
+  return { install, help: install === 'help' ? manualHelp() : null, promptInstall, online, update, applyUpdate }
 }

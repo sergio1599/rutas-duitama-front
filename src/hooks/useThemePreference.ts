@@ -5,6 +5,10 @@ const query = '(prefers-color-scheme: dark)'
 
 export type ThemePreference = 'system' | 'light' | 'dark'
 
+// Header background (--surface in styles.css). Browsers paint the status bar with
+// theme-color; matching the header keeps the top of the screen one continuous band.
+export const headerColors = { light: '#ffffff', dark: '#141e2f' } as const
+
 function readPreference(): ThemePreference {
   try {
     const saved = localStorage.getItem(storageKey)
@@ -31,6 +35,11 @@ export function useThemePreference() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = appearance
+    // Follow the theme chosen in the app, which may differ from the system scheme.
+    document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach(meta => {
+      meta.removeAttribute('media')
+      meta.content = headerColors[appearance]
+    })
   }, [appearance])
 
   function choosePreference(next: ThemePreference) {

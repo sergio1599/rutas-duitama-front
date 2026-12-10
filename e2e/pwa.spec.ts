@@ -280,9 +280,40 @@ test.describe('on iPhone Safari', () => {
     await page.keyboard.press('Enter')
     const dialog = page.getByRole('dialog', { name: 'Instalar en iPhone o iPad' })
     await expect(dialog).toBeVisible()
-    await expect(dialog).toContainText('Añadir a pantalla de inicio')
+    await expect(dialog).toContainText('Agregar a pantalla de inicio')
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
     await expect(install).toBeFocused()
+  })
+})
+
+test('status bar colour matches the header in both themes', async ({ page }) => {
+  await page.goto('./')
+  const colours = () => page.evaluate(() => {
+    const toHex = (rgb: string) => '#' + rgb.match(/\d+/g)!.slice(0, 3).map(n => Number(n).toString(16).padStart(2, '0')).join('')
+    return {
+      header: toHex(getComputedStyle(document.querySelector('header')!).backgroundColor),
+      meta: [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map(meta => meta.content),
+    }
+  })
+  const first = await colours()
+  expect(first.meta.every(colour => colour === first.header)).toBe(true)
+  await page.getByRole('button', { name: /Cambiar a modo (claro|oscuro)/ }).click()
+  const second = await colours()
+  expect(second.header).not.toBe(first.header)
+  expect(second.meta.every(colour => colour === second.header)).toBe(true)
+})
+
+test.describe('on Android Firefox, which has no install prompt', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (Android 15; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0' })
+
+  test('install action explains the browser menu steps', async ({ page }) => {
+    await page.goto('./')
+    await openMenuIfCollapsed(page)
+    await page.getByRole('button', { name: 'Instalar app' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Instalar en Android' })
+    await expect(dialog).toContainText('menú del navegador (⋮)')
+    await dialog.getByRole('button', { name: 'Entendido' }).click()
+    await expect(dialog).toHaveCount(0)
   })
 })

@@ -82,7 +82,12 @@ Validación local de este incremento con Node 24: 117 pruebas unitarias y los 14
 
 Rutas Duitama es una PWA. `public/manifest.webmanifest` usa `id`, `start_url` y `scope` relativos (`./`), así que la instalación respeta la base de Vite, sea la raíz o un subdirectorio como `/piloto/`. Los iconos PNG (192 y 512 px `any`, 512 px `maskable` con margen seguro y 180 px para iOS) se generan desde `public/buseta.svg` con `node scripts/generate-icons.mjs`.
 
-**Instalar.** En Chrome, Edge y Android, el botón «Instalar app» del encabezado (dentro del menú en móvil) abre el diálogo nativo cuando el navegador lo ofrece. En iPhone o iPad, el mismo botón explica Safari → Compartir → «Añadir a pantalla de inicio». La acción desaparece al abrir la app instalada y no se muestra donde el navegador no permite instalar.
+**Instalar.** El botón «Instalar app» del encabezado (dentro del menú en móvil) usa el diálogo nativo cuando el navegador lo ofrece (Chrome, Edge, Samsung Internet). Si no lo ofrece, muestra los pasos para cada plataforma:
+- **iPhone o iPad, con cualquier navegador desde iOS 16.4:** Compartir, en la barra inferior de Safari o en la barra de direcciones o el menú ⋯ de Chrome, Edge o Firefox. Luego «Agregar a pantalla de inicio».
+- **Android sin diálogo nativo (Firefox, otros navegadores o Chrome antes de ofrecerlo):** menú ⋮ → «Instalar app» o «Agregar a la pantalla principal».
+- **Mac con Safari 17 o posterior:** Archivo → «Añadir al Dock».
+
+El botón no aparece en Firefox de escritorio, que no instala apps web, ni cuando la app ya está instalada. La barra de estado usa el color del encabezado (`theme-color`) y sigue el tema elegido en la app.
 
 **Sin conexión.** Tras una primera visita completa con internet, la app abre sin red y muestra las 26 rutas, sus 52 sentidos, detalles y trazados, también los que no se habían abierto. Los datos pasan las mismas validaciones SHA256. El plano de fondo puede faltar; la atribución y el aviso de vigencia se mantienen. La búsqueda de lugares y de viajes requiere conexión: el formulario sigue editable, no envía solicitudes (tampoco la etiqueta «Cerca de…» de un punto del mapa o de la ubicación) y reintenta al volver la red sin reescribir los lugares. Sin red solo abre la URL inicial de la app (`/piloto/`, con barra final); otras rutas no se sirven. La primera visita sin red y la reapertura tras borrar los datos del sitio dependen del navegador.
 
@@ -94,7 +99,7 @@ Rutas Duitama es una PWA. `public/manifest.webmanifest` usa `id`, `start_url` y 
 
 **Retirada.** Borrar `sw.js` no basta: los clientes instalados conservan el worker anterior. Para retirar la PWA hay que publicar en el mismo scope un `sw.js` que no intercepte solicitudes, borre las cachés `rutas-duitama:<scope>:*` y llame a `self.registration.unregister()`.
 
-**Verificado y pendiente (2026-12-10).** Con Node 24.24.0 y npm 12.2.3, en Chromium de Playwright 1.63 (escritorio y viewport móvil emulado), pasan 253 pruebas unitarias, 39 escenarios de `test:e2e` y 22 de `test:pwa`; lint y build también pasan. Chromium sin interfaz no reportó errores de instalabilidad en la raíz ni en `/piloto/`. Son pruebas en Chromium de escritorio: **falta instalar la app en un Android real con Chrome y en un iPhone real con Safari**, abrirla en modo standalone y confirmar que muestra el catálogo sin internet. También falta probarla en un preview HTTPS de Amplify: enlace y MIME del manifiesto (`application/manifest+json`) y del worker (`text/javascript`), scope, URL inicial, actualización y errores de API.
+**Verificado y pendiente (2026-12-10).** Con Node 24.24.0 y npm 12.2.3, en Chromium de Playwright 1.63 (escritorio y viewport móvil emulado), pasan 267 pruebas unitarias, 39 escenarios de `test:e2e` y 26 de `test:pwa`; lint y build también pasan. Chromium sin interfaz no reportó errores de instalabilidad en la raíz ni en `/piloto/`. Son pruebas en Chromium de escritorio: **falta instalar la app en un Android real con Chrome y en un iPhone real con Safari**, abrirla en modo standalone y confirmar que muestra el catálogo sin internet. También falta probarla en un preview HTTPS de Amplify: enlace y MIME del manifiesto (`application/manifest+json`) y del worker (`text/javascript`), scope, URL inicial, actualización y errores de API.
 
 ## Idiomas
 

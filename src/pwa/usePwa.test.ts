@@ -25,8 +25,8 @@ class FakeContainer extends EventTarget {
   controller: object | null = {}
 }
 
-function stubPlatform({ userAgent = 'Mozilla/5.0 (X11; Linux x86_64) Chrome/140', standalone = false } = {}) {
-  const values = { userAgent, platform: 'Linux x86_64', maxTouchPoints: 0, onLine: true, serviceWorker: container }
+function stubPlatform({ userAgent = 'Mozilla/5.0 (X11; Linux x86_64) Chrome/140', standalone = false, platform = 'Linux x86_64', maxTouchPoints = 0 } = {}) {
+  const values = { userAgent, platform, maxTouchPoints, onLine: true, serviceWorker: container }
   const fake = Object.create(navigator)
   for (const [key, value] of Object.entries(values)) Object.defineProperty(fake, key, { value, configurable: true })
   vi.stubGlobal('navigator', fake)
@@ -42,6 +42,22 @@ function installPromptEvent(outcome: 'accepted' | 'dismissed') {
 
 let container: FakeContainer
 
+const ios = {
+  safari: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+  chrome: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/140.0.0.0 Mobile/15E148 Safari/604.1',
+  edge: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 EdgiOS/140.0.0.0 Mobile/15E148 Safari/605.1.15',
+  firefox: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/140.0 Mobile/15E148 Safari/605.1.15',
+}
+const android = {
+  chrome: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36',
+  firefox: 'Mozilla/5.0 (Android 15; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0',
+}
+const mac = {
+  safari17: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15',
+  safari16: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 13_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Safari/605.1.15',
+  chrome: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
+}
+
 beforeEach(async () => {
   container = new FakeContainer()
   stubPlatform()
@@ -52,9 +68,11 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllGlobals() })
 
 describe('install state', () => {
-  it('is unavailable until the browser offers its install prompt', () => {
+  it('is unavailable on desktop browsers that cannot install and offer no prompt', () => {
     const { result } = renderHook(() => usePwa())
     expect(result.current.install).toBe('unavailable')
+    stubPlatform({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0' })
+    expect(renderHook(() => usePwa()).result.current.install).toBe('unavailable')
   })
 
   it('keeps the browser prompt until the click, then clears it whatever the user chose', async () => {
@@ -67,6 +85,14 @@ describe('install state', () => {
     await act(() => result.current.promptInstall())
     expect(event.prompt).toHaveBeenCalledTimes(1)
     expect(result.current.install).toBe('unavailable')
+  })
+
+  it('prefers the native prompt over manual help when an Android browser offers it', () => {
+    stubPlatform({ userAgent: android.chrome })
+    const { result } = renderHook(() => usePwa())
+    expect(result.current.install).toBe('help')
+    act(() => { window.dispatchEvent(installPromptEvent('accepted')) })
+    expect(result.current.install).toBe('native')
   })
 
   it('remembers a prompt fired before React mounted', () => {
@@ -89,9 +115,35 @@ describe('install state', () => {
     expect(result.current.install).toBe('installed')
   })
 
-  it('offers manual help on iOS and hides it once added to the home screen', () => {
-    stubPlatform({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Mobile/15E148 Safari/604.1' })
-    expect(renderHook(() => usePwa()).result.current.install).toBe('ios-help')
+  it.each([
+    ['iPhone Safari', ios.safari, 'ios-safari'],
+    ['iPhone Chrome', ios.chrome, 'ios-browser'],
+    ['iPhone Edge', ios.edge, 'ios-browser'],
+    ['iPhone Firefox', ios.firefox, 'ios-browser'],
+    ['Android Firefox', android.firefox, 'android'],
+    ['Android Chrome before its prompt', android.chrome, 'android'],
+    ['Mac Safari 17', mac.safari17, 'macos-safari'],
+  ])('offers manual help on %s', (_name, userAgent, help) => {
+    stubPlatform({ userAgent })
+    const { result } = renderHook(() => usePwa())
+    expect(result.current.install).toBe('help')
+    expect(result.current.help).toBe(help)
+  })
+
+  it('treats an iPad that reports a Mac as iOS', () => {
+    stubPlatform({ userAgent: mac.safari17, platform: 'MacIntel', maxTouchPoints: 5 })
+    expect(renderHook(() => usePwa()).result.current.help).toBe('ios-safari')
+  })
+
+  it('offers no manual help on Mac Safari before version 17 or on desktop Chrome without a prompt', () => {
+    stubPlatform({ userAgent: mac.safari16 })
+    expect(renderHook(() => usePwa()).result.current.install).toBe('unavailable')
+    stubPlatform({ userAgent: mac.chrome })
+    expect(renderHook(() => usePwa()).result.current.install).toBe('unavailable')
+  })
+
+  it('hides iOS help once added to the home screen', () => {
+    stubPlatform({ userAgent: ios.safari })
     Object.defineProperty(navigator, 'standalone', { value: true, configurable: true })
     expect(renderHook(() => usePwa()).result.current.install).toBe('installed')
   })
