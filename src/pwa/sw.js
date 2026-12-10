@@ -7,13 +7,19 @@ const CACHE = `${PREFIX}${PRECACHE.version}`
 const START = new URL('./', SCOPE).href
 const INDEX = new URL('index.html', SCOPE).href
 const URLS = new Set(PRECACHE.urls.map(url => new URL(url, SCOPE).href))
+const EXPECTED = new Map(PRECACHE.urls.map(url => [new URL(url, SCOPE).href, PRECACHE.integrity[url]]))
 
-// Navigations reject redirected responses, so store a plain copy.
+const hex = buffer => [...new Uint8Array(buffer)].map(byte => byte.toString(16).padStart(2, '0')).join('')
+
+// Only the exact bytes of this build are cached: a rewrite to index.html or a stale CDN
+// copy fails the SHA256 check and the install. The plain copy also drops redirect flags,
+// which navigations reject.
 async function download(url) {
   const response = await fetch(new Request(url, { cache: 'reload', credentials: 'same-origin' }))
   if (!response.ok) throw new Error(`Precache ${url}: HTTP ${response.status}`)
-  if (!response.redirected) return response
-  return new Response(await response.blob(), { status: response.status, statusText: response.statusText, headers: response.headers })
+  const body = await response.arrayBuffer()
+  if (hex(await crypto.subtle.digest('SHA-256', body)) !== EXPECTED.get(url)) throw new Error(`Precache ${url}: SHA256 no coincide`)
+  return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers })
 }
 
 self.addEventListener('install', event => {

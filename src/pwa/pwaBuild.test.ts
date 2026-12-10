@@ -1,5 +1,6 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { collectPrecache, renderWorker } from '../../scripts/pwa-build'
@@ -41,6 +42,13 @@ describe('collectPrecache', () => {
     ])
   })
 
+  it('records the SHA256 of every listed file so the worker can reject a wrong copy', () => {
+    const { urls, integrity } = collectPrecache(build(files), template)
+    expect(Object.keys(integrity)).toEqual(urls)
+    expect(integrity['./']).toBe(createHash('sha256').update('<html>').digest('hex'))
+    expect(integrity['data/catalog/catalog.json']).toBe(createHash('sha256').update('{}').digest('hex'))
+  })
+
   it('derives the version from content bytes and the worker template', () => {
     const first = collectPrecache(build(files), template).version
     expect(first).toMatch(/^[0-9a-f]{16}$/)
@@ -53,11 +61,11 @@ describe('collectPrecache', () => {
 
 describe('renderWorker', () => {
   it('injects the precache inventory into the template placeholder', () => {
-    const worker = renderWorker('const PRECACHE = self.__PWA_PRECACHE__\n', { version: 'abc', urls: ['./', 'a.js'] })
-    expect(worker).toBe('const PRECACHE = {"version":"abc","urls":["./","a.js"]}\n')
+    const worker = renderWorker('const PRECACHE = self.__PWA_PRECACHE__\n', { version: 'abc', urls: ['./'], integrity: { './': 'ff' } })
+    expect(worker).toBe('const PRECACHE = {"version":"abc","urls":["./"],"integrity":{"./":"ff"}}\n')
   })
 
   it('refuses a template without the placeholder', () => {
-    expect(() => renderWorker('nothing here', { version: 'abc', urls: [] })).toThrow(/__PWA_PRECACHE__/)
+    expect(() => renderWorker('nothing here', { version: 'abc', urls: [], integrity: {} })).toThrow(/__PWA_PRECACHE__/)
   })
 })

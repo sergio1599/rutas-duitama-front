@@ -24,6 +24,28 @@ async function waitForControl(page: Page) {
   await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state ?? 'none'), { timeout: 15000 }).toBe('activated')
 }
 
+// Registration starts after the load event and a failed first install removes it, so record
+// the installing worker's final state from the moment register() resolves.
+async function trackWorkerState(page: Page) {
+  await page.addInitScript(() => {
+    const record = window as unknown as { workerState?: string }
+    const register = navigator.serviceWorker.register.bind(navigator.serviceWorker)
+    navigator.serviceWorker.register = async (...args) => {
+      const registration = await register(...args)
+      const worker = registration.installing ?? registration.waiting ?? registration.active
+      const settle = () => { if (worker && (worker.state === 'redundant' || worker.state === 'activated')) record.workerState = worker.state }
+      worker?.addEventListener('statechange', settle)
+      settle()
+      return registration
+    }
+  })
+}
+
+async function settledWorkerState(page: Page) {
+  await expect.poll(() => page.evaluate(() => (window as unknown as { workerState?: string }).workerState ?? 'pending'), { timeout: 15000 }).not.toBe('pending')
+  return page.evaluate(() => (window as unknown as { workerState?: string }).workerState)
+}
+
 async function cachedUrls(page: Page) {
   return page.evaluate(async () => {
     const urls: string[] = []
@@ -132,20 +154,21 @@ test('does not serve unknown routes or other origins while offline', async ({ pa
   await expect(page.goto('./otra-ruta')).rejects.toThrow()
 })
 
+test('a wrong file served with status 200 keeps the worker from activating', async ({ page, context }) => {
+  // e.g. an SPA rewrite answering index.html for a catalog file.
+  await context.route('**/data/catalog/catalog.json', route => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Rutas Duitama</title>' }))
+  await trackWorkerState(page)
+  await page.goto('./')
+  const state = await settledWorkerState(page)
+  expect(state).toBe('redundant')
+  expect(await cachedUrls(page)).toEqual([])
+})
+
 test('a failed precache download keeps the worker from activating', async ({ page, context }) => {
   await context.route('**/data/catalog/A10-2-candidate.geojson', route => route.fulfill({ status: 500, body: 'error' }))
+  await trackWorkerState(page)
   await page.goto('./')
-  const state = await page.evaluate(async () => {
-    const registration = await navigator.serviceWorker.getRegistration()
-    const worker = registration?.installing ?? registration?.waiting ?? registration?.active
-    if (!worker) return 'none'
-    if (worker.state !== 'redundant' && worker.state !== 'activated') {
-      await new Promise(done => worker.addEventListener('statechange', function check() {
-        if (worker.state === 'redundant' || worker.state === 'activated') { worker.removeEventListener('statechange', check); done(undefined) }
-      }))
-    }
-    return worker.state
-  })
+  const state = await settledWorkerState(page)
   expect(state).toBe('redundant')
   expect(await cachedUrls(page)).toEqual([])
 })

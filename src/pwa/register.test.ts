@@ -23,6 +23,20 @@ describe('registerPwa', () => {
     expect(container.register).toHaveBeenCalledWith('/piloto/sw.js', { scope: '/piloto/', updateViaCache: 'none' })
   })
 
+  it('waits for the page load so the precache does not compete with the first render', async () => {
+    vi.stubEnv('PROD', true)
+    vi.stubEnv('BASE_URL', '/')
+    const readyState = vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading')
+    const container = stubWorkerContainer(async () => ({}))
+    const pending = registerPwa()
+    await Promise.resolve()
+    expect(container.register).not.toHaveBeenCalled()
+    readyState.mockReturnValue('complete')
+    window.dispatchEvent(new Event('load'))
+    await pending
+    expect(container.register).toHaveBeenCalledTimes(1)
+  })
+
   it('does nothing outside production builds', async () => {
     vi.stubEnv('PROD', false)
     const container = stubWorkerContainer(async () => ({}))

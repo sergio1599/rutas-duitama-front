@@ -3,7 +3,8 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import type { Plugin, ResolvedConfig } from 'vite'
 
-export type Precache = { version: string; urls: string[] }
+// integrity: hex SHA256 per URL, checked by the worker before caching.
+export type Precache = { version: string; urls: string[]; integrity: Record<string, string> }
 
 const placeholder = 'self.__PWA_PRECACHE__'
 const excluded = (file: string) => file === 'sw.js' || file.endsWith('.map') || /\.(test|spec)\.[^/]+$/.test(file)
@@ -18,11 +19,17 @@ function filesIn(folder: string): string[] {
 export function collectPrecache(outDir: string, template: Uint8Array): Precache {
   const files = filesIn(outDir).filter(file => !excluded(file)).sort()
   const hash = createHash('sha256')
-  for (const file of files) hash.update(file).update('\0').update(readFileSync(join(outDir, file))).update('\0')
+  const digests: Record<string, string> = {}
+  for (const file of files) {
+    const bytes = readFileSync(join(outDir, file))
+    hash.update(file).update('\0').update(bytes).update('\0')
+    digests[file === 'index.html' ? './' : file] = createHash('sha256').update(bytes).digest('hex')
+  }
   hash.update(template)
-  const urls = files.map(file => file === 'index.html' ? './' : file)
+  const urls = Object.keys(digests)
     .sort((a, b) => a === './' ? -1 : b === './' ? 1 : a < b ? -1 : a > b ? 1 : 0)
-  return { version: hash.digest('hex').slice(0, 16), urls }
+  const integrity = Object.fromEntries(urls.map(url => [url, digests[url]]))
+  return { version: hash.digest('hex').slice(0, 16), urls, integrity }
 }
 
 export function renderWorker(template: string, precache: Precache): string {

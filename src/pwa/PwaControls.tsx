@@ -39,12 +39,15 @@ export function PwaInstallButton({ pwa, className }: { pwa: Pwa; className?: str
   )
 }
 
-/** Connection and update notices, rendered once below the header. */
+/**
+ * Connection and update notices, rendered once below the header. The live region stays
+ * mounted (empty while online) so screen readers announce text added to it.
+ */
 export function PwaStatus({ pwa }: { pwa: Pwa }): ReactElement {
   const { t } = useI18n()
   return (
-    <div className={styles.status}>
-      <p role="status" className={styles.notice} hidden={pwa.online}>{pwa.online ? '' : t.pwa.offline}</p>
+    <div className={styles.status} aria-live="polite">
+      {!pwa.online && <p className={styles.notice}>{t.pwa.offline}</p>}
       {pwa.update !== 'none' && (
         <div className={styles.update} role="region" aria-label={t.pwa.updateAvailable}>
           <p className={styles.updateText}>

@@ -58,10 +58,22 @@ describe('PwaStatus', () => {
     expect(container.textContent).toBe('')
   })
 
-  it('announces offline exploration once', () => {
-    inTheme(<PwaStatus pwa={pwa({ online: false })} />)
+  it('announces offline exploration once, inside a live region that already existed while online', () => {
+    const { container, rerender } = inTheme(<PwaStatus pwa={pwa()} />)
+    const live = container.querySelector('[aria-live="polite"]')
+    expect(live).not.toBeNull()
+    expect(live).not.toHaveAttribute('hidden')
+    rerender(<Theme><PwaStatus pwa={pwa({ online: false })} /></Theme>)
+    expect(container.querySelector('[aria-live="polite"]')).toBe(live)
+    expect(live).toHaveTextContent('Sin conexión. Puedes explorar los recorridos históricos')
     expect(screen.getAllByText('Sin conexión. Puedes explorar los recorridos históricos')).toHaveLength(1)
-    expect(screen.getByRole('status')).toHaveTextContent('Sin conexión')
+  })
+
+  it('announces an available update through the same live region', () => {
+    const { container, rerender } = inTheme(<PwaStatus pwa={pwa()} />)
+    const live = container.querySelector('[aria-live="polite"]')
+    rerender(<Theme><PwaStatus pwa={pwa({ update: 'available' })} /></Theme>)
+    expect(live).toHaveTextContent('Actualización disponible')
   })
 
   it('applies an available update only from the Actualizar button', () => {

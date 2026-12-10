@@ -11,15 +11,33 @@ export function usePlanner() {
  const abort = (key:Endpoint|'journey') => { requests.current[key]?.abort(); delete requests.current[key] }
  useEffect(()=>()=>{ Object.values(requests.current).forEach(c=>c?.abort()) },[])
  const cancel = () => {abort('journey');dispatch({type:'cancel'})}
- const edit = (endpoint:Endpoint,text:string) => {abort(endpoint);abort('journey');dispatch({type:'edit',endpoint,text})}
- const choose = (endpoint:Endpoint,place:Place) => {
-  abort(endpoint);abort('journey');dispatch({type:'choose',endpoint,place})
-  if (place.id !== 'current-location' && !place.id.startsWith('map-')) return
+ // Offline map/location picks wait for the connection before asking for a descriptive label.
+ const pendingLabels = useRef<Partial<Record<Endpoint,Place>>>({})
+ const lookupLabel = (endpoint:Endpoint,place:Place) => {
+  if (!navigator.onLine) { pendingLabels.current[endpoint] = place; return }
+  delete pendingLabels.current[endpoint]
   const controller = new AbortController(); requests.current[endpoint] = controller
   void reversePlace(place.point,controller.signal).then(result=>{
    if (!controller.signal.aborted && result.label) dispatch({type:'label',endpoint,place,label:messages().planner.near(result.label)})
   }).catch(()=>{ /* A descriptive label is optional; keep the selected point. */ })
  }
+ const lookup = useRef(lookupLabel); lookup.current = lookupLabel
+ useEffect(()=>{
+  const onOnline = () => {
+   for (const [endpoint,place] of Object.entries(pendingLabels.current) as [Endpoint,Place][]) {
+    delete pendingLabels.current[endpoint]
+    if (current.current[endpoint].chosen === place) lookup.current(endpoint,place)
+   }
+  }
+  window.addEventListener('online',onOnline)
+  return ()=>window.removeEventListener('online',onOnline)
+ },[])
+ const choose = (endpoint:Endpoint,place:Place) => {
+  abort(endpoint);abort('journey');delete pendingLabels.current[endpoint];dispatch({type:'choose',endpoint,place})
+  if (place.id !== 'current-location' && !place.id.startsWith('map-')) return
+  lookupLabel(endpoint,place)
+ }
+ const edit = (endpoint:Endpoint,text:string) => {abort(endpoint);abort('journey');delete pendingLabels.current[endpoint];dispatch({type:'edit',endpoint,text})}
  const search = async (endpoint:Endpoint) => {
   abort(endpoint); const controller = new AbortController(), id = ++serial.current; requests.current[endpoint] = controller
   dispatch({type:'placesLoading',endpoint,id})
@@ -33,6 +51,6 @@ export function usePlanner() {
   try { const result = await planJourneyOptions({origin:s.origin.chosen.point,destination:s.destination.chosen.point,max_walk_m:800},controller.signal); if (!controller.signal.aborted) dispatch({type:'ready',id,result}) }
   catch(e) { if (!controller.signal.aborted) dispatch({type:'error',id,message:e instanceof Error ? e.message : messages().planner.planFailed}) }
  }
- return {state,edit,choose,search,plan,cancel,swap:()=>{abort('origin');abort('destination');abort('journey');dispatch({type:'swap'})},select:(id:string)=>dispatch({type:'select',id})}
+ return {state,edit,choose,search,plan,cancel,swap:()=>{abort('origin');abort('destination');abort('journey');pendingLabels.current={};dispatch({type:'swap'})},select:(id:string)=>dispatch({type:'select',id})}
 }
 export type Planner = ReturnType<typeof usePlanner>

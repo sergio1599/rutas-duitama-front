@@ -1,5 +1,3 @@
-.status:empty, .status:not(:has(> :not([hidden]))) { display: none; }
-
 .status {
   display: grid;
   gap: .5rem;
@@ -7,6 +5,9 @@
   margin-inline: auto;
   padding-block: .5rem;
 }
+
+/* Empty but still in the accessibility tree, so later notices are announced. */
+.status:empty { padding-block: 0; }
 
 .notice, .update {
   margin: 0;
@@ -19,8 +20,6 @@
   font-weight: 600;
   line-height: 1.35;
 }
-
-.notice[hidden] { display: none; }
 
 .update {
   display: flex;
