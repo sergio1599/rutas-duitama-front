@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import styles from '../App.module.css'
+import { useI18n } from '../i18n'
 
 type Option = { value: string; label: string; search?: string }
 const normalize = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
@@ -7,6 +8,7 @@ const normalize = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '')
 export function RouteAutocomplete({ id, options, value, onSelect }: {
   id: string; options: Option[]; value: string; onSelect: (value: string) => void
 }) {
+  const { t } = useI18n()
   const [query, setQuery] = useState<string | null>(null)
   const [active, setActive] = useState(-1)
   const open = query !== null
@@ -20,7 +22,7 @@ export function RouteAutocomplete({ id, options, value, onSelect }: {
       aria-controls={open ? id + '-options' : undefined}
       aria-activedescendant={open && matches[active] ? id + '-option-' + active : undefined}
       autoComplete="off" value={query || (query === null ? selected?.label ?? '' : '')}
-      placeholder="Buscar por código o lugar"
+      placeholder={t.catalog.searchPlaceholder}
       onFocus={event => event.currentTarget.select()}
       onClick={() => { if (!open) setQuery('') }}
       onChange={event => { setQuery(event.target.value); setActive(-1) }}
@@ -52,7 +54,7 @@ export function RouteAutocomplete({ id, options, value, onSelect }: {
           onPointerDown={event => { if (event.pointerType === 'mouse') event.preventDefault() }}
           onMouseDown={event => event.preventDefault()} onClick={() => choose(option)}>{option.label}</li>)}
       </ul>
-      {!matches.length && <p role="status">No hay coincidencias.</p>}
+      {!matches.length && <p role="status">{t.catalog.noMatches}</p>}
     </div>}
   </div>
 }

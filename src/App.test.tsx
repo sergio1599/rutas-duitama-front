@@ -39,6 +39,21 @@ it('persists an explicit color theme when the app is reopened', () => {
   expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
 })
 
+it('translates the interface from the language menu and keeps the choice on reopen', () => {
+  controlledHttp()
+  const first = render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Idioma: Español' }))
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Français' }))
+  expect(document.documentElement).toHaveAttribute('lang', 'fr')
+  expect(screen.getByRole('heading', { level: 1, name: 'Planificateur de trajets' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Planifier un trajet' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('combobox', { name: 'Départ' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Passer en mode sombre' })).toBeVisible()
+  first.unmount()
+  render(<App />)
+  expect(screen.getByRole('button', { name: 'Langue: Français' })).toHaveTextContent('FR')
+})
+
 it('responds to live system theme changes until a manual theme is chosen', () => {
   controlledHttp()
   const media = Object.assign(new EventTarget(), { matches: false })

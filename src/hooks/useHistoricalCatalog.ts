@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { loadCatalog, RouteDataError } from '../data/catalog'
+import { messages } from '../i18n'
 import type { HistoricalCatalog } from '../data/types'
 
 type CatalogLoadState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; catalog: HistoricalCatalog }
@@ -13,7 +14,7 @@ export function useHistoricalCatalog(): { state: CatalogLoadState; retry: () => 
     loadCatalog({ signal: controller.signal }).then(
       catalog => { if (active) setResult({ attempt, state: { status: 'ready', catalog } }) },
       (error: unknown) => {
-        if (active) setResult({ attempt, state: { status: 'error', message: error instanceof RouteDataError ? error.message : 'No se pudo cargar el catálogo. Comprueba la conexión y vuelve a intentarlo.' } })
+        if (active) setResult({ attempt, state: { status: 'error', message: error instanceof RouteDataError ? error.message : messages().catalog.loadFailed } })
       },
     )
     return () => { active = false; controller.abort() }

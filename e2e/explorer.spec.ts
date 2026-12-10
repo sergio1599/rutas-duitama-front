@@ -121,7 +121,7 @@ test('both directions, persistent map, keyboard fit, resize and subdirectory ass
   expect(await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)).toBe(original)
   await page.screenshot({ path: `${screenshots}/${info.project.name}-a3-2.png`, fullPage: true })
   await map.scrollIntoViewIfNeeded()
-  const fit = page.getByRole('button', { name: info.project.name === 'mobile' ? 'Centrar mapa' : 'Recentrar recorrido' })
+  const fit = page.getByRole('button', { name: 'Centrar mapa' })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await fit.press('Enter')
   const relativePosition = () => line.evaluate(element => {
@@ -236,11 +236,7 @@ test('catalog-defined non-A3 candidate, route autocomplete keyboard and pending 
   await expect(detail).toContainText('No se pudo leer el archivo de origen')
   await expect(detail).toContainText('future reason')
   await expect(detail).not.toContainText('1970')
-  if (await page.getByRole('button', { name: 'Menú de navegación' }).isVisible()) {
-    await expect(page.getByRole('button', { name: 'Centrar mapa' })).toBeEnabled()
-  } else {
-    await expect(page.getByRole('button', { name: 'Recentrar recorrido' })).toBeDisabled()
-  }
+  await expect(page.getByRole('button', { name: 'Centrar mapa' })).toBeEnabled()
   expect(geometryRequests.map(url => new URL(url).pathname)).toEqual(['/piloto/data/catalog/A3-1-candidate.geojson', '/piloto/data/catalog/A12-1-candidate.geojson'])
   expect(await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)).toBe(original)
 })
@@ -275,11 +271,7 @@ test('a candidate selected before pending cannot restore its line when the respo
   await responseDelivered
   await expect(page.locator('section[aria-labelledby="details-heading"]')).toContainText('A1-1')
   await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(0)
-  if (await page.getByRole('button', { name: 'Menú de navegación' }).isVisible()) {
-    await expect(page.getByRole('button', { name: 'Centrar mapa' })).toBeEnabled()
-  } else {
-    await expect(page.getByRole('button', { name: 'Recentrar recorrido' })).toBeDisabled()
-  }
+  await expect(page.getByRole('button', { name: 'Centrar mapa' })).toBeEnabled()
   expect(await map.evaluate(element => (element as HTMLElement & { _leaflet_id: number })._leaflet_id)).toBe(original)
 })
 
@@ -329,4 +321,26 @@ test('mobile menu motion respects keyboard and reduced motion', async ({ page },
   await toggle.click()
   await expect(menu).toBeVisible()
   await expect(menu).toHaveCSS('transition-duration', '0s')
+})
+
+test('switches language from the header menu at every width without crowding the header', async ({ page }) => {
+  await page.goto('./')
+  const trigger = page.getByRole('button', { name: 'Idioma: Español' })
+  await expect(trigger).toBeVisible()
+  await trigger.click()
+  await expect(page.getByRole('menuitemradio')).toHaveText(['EN', 'ES', 'FR', 'PT'])
+  await page.getByRole('menuitemradio', { name: 'Português' }).click()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'pt')
+  await expect(page.getByRole('button', { name: 'Idioma: Português' })).toHaveText('PT')
+  await expect(page.getByRole('combobox', { name: 'Origem' })).toBeVisible()
+  // Header controls stay inside the viewport and on one row.
+  const header = await page.locator('header').boundingBox()
+  const width = page.viewportSize()!.width
+  for (const name of ['Idioma: Português', 'Mudar para o modo escuro']) {
+    const box = await page.getByRole('button', { name }).boundingBox()
+    expect(box!.x + box!.width).toBeLessThanOrEqual(width)
+    expect(box!.y).toBeLessThan(header!.y + header!.height)
+  }
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Idioma: Português' })).toBeVisible()
 })

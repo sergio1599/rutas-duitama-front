@@ -1,4 +1,5 @@
 import type { CatalogEntry, HistoricalCatalog } from './types'
+import { messages } from '../i18n/index.ts'
 
 export class RouteDataError extends Error { override name = 'RouteDataError' }
 export type CatalogManifest = { schema_version: 1; backend: { repository: string; commit: string }; catalog_sha256: string }
@@ -63,7 +64,7 @@ export function parseManifest(input: unknown): CatalogManifest {
 }
 export const routeCodes = (catalog: HistoricalCatalog): string[] => [...new Set(catalog.routes.map(entry => entry.route_code))]
 export const initialRoute = (catalog: HistoricalCatalog): CatalogEntry | null => catalog.routes.find(entry => entry.id === 'A3-1') ?? catalog.routes[0] ?? null
-export const sourceLabel = (value: string | null): string => value ?? 'Sin documentar'
+export const sourceLabel = (value: string | null): string => value ?? messages().catalog.undocumented
 export type LoadOptions = { baseUrl?: string; signal?: AbortSignal; fetchImpl?: typeof fetch }
 export function dataUrl(file: string, baseUrl = import.meta.env.BASE_URL): string {
   return `${baseUrl.replace(/\/?$/, '/')}data/catalog/${file}`

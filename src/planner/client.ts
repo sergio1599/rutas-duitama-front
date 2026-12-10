@@ -1,12 +1,13 @@
 import manifest from '../../public/data/catalog/manifest.json'
 import catalog from '../../public/data/catalog/catalog.json'
 import type { DirectQuery, JourneyOptionsResult, PlanResult, PlacesResult, Point, SuggestedPoint } from './types'
+import { messages } from '../i18n'
 
 export class PlannerError extends Error {
   override name = 'PlannerError'
   constructor(message: string, readonly retryable = false) { super(message) }
 }
-function invalid(): never { throw new PlannerError('Respuesta incompatible del planificador.') }
+function invalid(): never { throw new PlannerError(messages().client.incompatible) }
 function obj(value: unknown, keys: string[]): Record<string, unknown> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) invalid()
   const result = value as Record<string, unknown>
@@ -55,7 +56,7 @@ function resultAlternatives(input: unknown, emptyOutcome: 'no_direct' | 'no_jour
   const r = obj(input, ['schema_version', 'catalog', 'outcome', 'alternatives', 'search_limited', 'provider_incomplete', 'operational_validity'])
   const version = obj(r.catalog, ['sha256', 'source_commit'])
   if (version.sha256 !== manifest.catalog_sha256 || version.source_commit !== catalog.source.commit) {
-    throw new PlannerError('Versión incompatible del catálogo. El explorador histórico sigue disponible.')
+    throw new PlannerError(messages().client.catalogVersion)
   }
   if (r.schema_version !== 1 || r.operational_validity !== 'unverified') invalid()
   if (typeof r.search_limited !== 'boolean' || typeof r.provider_incomplete !== 'boolean') invalid()
@@ -201,28 +202,27 @@ export function apiUrl(path: string): string {
     base.pathname = base.pathname.replace(/\/?$/, '/')
     return new URL(`api/v1/${path}`, base).href
   } catch {
-    throw new PlannerError('Configuración inválida de la API.')
+    throw new PlannerError(messages().client.invalidConfig)
   }
 }
 async function post(path: string, body: unknown, signal: AbortSignal): Promise<unknown> {
   try {
     const response = await fetch(apiUrl(path), {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body), signal})
     if (response.status === 429) {
-      const service = path.startsWith('journeys/') ? 'El servicio de caminatas' : 'El servicio de búsqueda de lugares'
-      throw new PlannerError(`${service} alcanzó su límite de solicitudes. Intenta más tarde.`)
+      throw new PlannerError(path.startsWith('journeys/') ? messages().client.walkingRateLimit : messages().client.placesRateLimit)
     }
     if (!response.ok) {
-      throw new PlannerError(response.status === 422 ? 'Entrada inválida.' : response.status === 504 ? 'La búsqueda agotó el plazo.' : 'Proveedor no disponible. Intenta de nuevo; el explorador sigue disponible.', [502, 503, 504].includes(response.status))
+      throw new PlannerError(response.status === 422 ? messages().client.invalidInput : response.status === 504 ? messages().client.timeout : messages().client.unavailable, [502, 503, 504].includes(response.status))
     }
     return await response.json()
   } catch (error) {
     if (signal.aborted || (error instanceof Error && (error.name === 'AbortError' || error instanceof PlannerError))) throw error
-    throw new PlannerError('No se pudo conectar con el planificador. El explorador sigue disponible.', error instanceof TypeError)
+    throw new PlannerError(messages().client.connection, error instanceof TypeError)
   }
 }
 export async function searchPlaces(query: string, signal: AbortSignal): Promise<PlacesResult> {
   const text = query.trim()
-  if (text.length < 3 || text.length > 120) throw new PlannerError('Escribe entre 3 y 120 caracteres.')
+  if (text.length < 3 || text.length > 120) throw new PlannerError(messages().client.queryLength)
   const searchSignal = AbortSignal.any([signal, AbortSignal.timeout(25000)])
   for (let attempt = 0; ; attempt++) {
     try {
@@ -230,7 +230,7 @@ export async function searchPlaces(query: string, signal: AbortSignal): Promise<
     } catch (error) {
       if (signal.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
       if (attempt === 0 && !searchSignal.aborted && error instanceof PlannerError && error.retryable) continue
-      throw new PlannerError('No pudimos completar la búsqueda. Vuelve a intentarlo o elige un punto con «En el mapa».')
+      throw new PlannerError(messages().client.searchFailed)
     }
   }
 }

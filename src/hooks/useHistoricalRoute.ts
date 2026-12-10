@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { loadRoute, RouteDataError } from '../data/loadRoute'
+import { messages } from '../i18n'
 import type { CatalogEntry, HistoricalRoute, RouteId } from '../data/types'
 
 export type RouteLoadState =
@@ -32,7 +33,7 @@ export function useHistoricalRoute(entry: CatalogEntry | null): { state: RouteLo
         if (!active) return
         const message = error instanceof RouteDataError
           ? error.message
-          : `No se pudo cargar ${id}. Comprueba la conexión y vuelve a intentarlo.`
+          : messages().catalog.routeLoadFailed(id)
         setResult({ request, state: { status: 'error', id, message } })
       },
     )

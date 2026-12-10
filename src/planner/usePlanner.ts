@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useRef } from 'react'
 import { planJourneyOptions, reversePlace, searchPlaces } from './client'
 import { initialPlannerState, plannerReducer } from './state'
+import { messages } from '../i18n'
 import type { Endpoint, Place } from './types'
 export function usePlanner() {
  const [state,dispatch] = useReducer(plannerReducer,undefined,initialPlannerState)
@@ -16,21 +17,21 @@ export function usePlanner() {
   if (place.id !== 'current-location' && !place.id.startsWith('map-')) return
   const controller = new AbortController(); requests.current[endpoint] = controller
   void reversePlace(place.point,controller.signal).then(result=>{
-   if (!controller.signal.aborted && result.label) dispatch({type:'label',endpoint,place,label:`Cerca de ${result.label} (aprox.)`})
+   if (!controller.signal.aborted && result.label) dispatch({type:'label',endpoint,place,label:messages().planner.near(result.label)})
   }).catch(()=>{ /* A descriptive label is optional; keep the selected point. */ })
  }
  const search = async (endpoint:Endpoint) => {
   abort(endpoint); const controller = new AbortController(), id = ++serial.current; requests.current[endpoint] = controller
   dispatch({type:'placesLoading',endpoint,id})
   try { const result = await searchPlaces(current.current[endpoint].text,controller.signal); if (!controller.signal.aborted) dispatch({type:'placesReady',endpoint,id,places:result.places}) }
-  catch(e) { if (!controller.signal.aborted) dispatch({type:'placesError',endpoint,id,message:e instanceof Error ? e.message : 'No se pudo buscar el lugar.'}) }
+  catch(e) { if (!controller.signal.aborted) dispatch({type:'placesError',endpoint,id,message:e instanceof Error ? e.message : messages().planner.placeSearchFailed}) }
  }
  const plan = async () => {
   const s = current.current; if (!s.origin.chosen || !s.destination.chosen) return
   abort('journey');const controller = new AbortController(), id = ++serial.current; requests.current.journey = controller
   dispatch({type:'loading',id})
   try { const result = await planJourneyOptions({origin:s.origin.chosen.point,destination:s.destination.chosen.point,max_walk_m:800},controller.signal); if (!controller.signal.aborted) dispatch({type:'ready',id,result}) }
-  catch(e) { if (!controller.signal.aborted) dispatch({type:'error',id,message:e instanceof Error ? e.message : 'No se pudo planear el viaje.'}) }
+  catch(e) { if (!controller.signal.aborted) dispatch({type:'error',id,message:e instanceof Error ? e.message : messages().planner.planFailed}) }
  }
  return {state,edit,choose,search,plan,cancel,swap:()=>{abort('origin');abort('destination');abort('journey');dispatch({type:'swap'})},select:(id:string)=>dispatch({type:'select',id})}
 }

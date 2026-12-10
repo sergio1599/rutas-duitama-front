@@ -322,21 +322,28 @@
     width: calc(100% - 1rem);
     display: grid;
     position: relative;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
     gap: .25rem;
     min-height: 0;
     padding-block-start: .15rem;
   }
-  .brand { font-size: .875rem; gap: .25rem; }
+  .brand { font-size: .875rem; gap: .25rem; white-space: nowrap; }
   .brandMark { width: 1.75rem; }
   .brandMark::before { width: 1.5rem; height: 1.5rem; }
   .currentView {
-    display: block;
+    display: -webkit-box;
+    min-width: 0;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     color: var(--muted);
     font-size: .75rem;
     font-weight: 650;
+    line-height: 1.15;
     text-align: end;
+    overflow-wrap: normal;
   }
+  .headerTools { gap: 0; }
   .menuToggle {
     display: grid;
     place-items: center;
@@ -437,6 +444,11 @@
   .footer { display: none; }
 }
 
+/* Very narrow phones: the current mode is still shown inside the menu. */
+@media (max-width: 23.99rem) {
+  .currentView { display: none; }
+}
+
 @media (forced-colors: active) {
   .modes button[aria-pressed='true'] { border-bottom-color: Highlight; }
 }
@@ -491,4 +503,11 @@
   .menuToggle:not(:focus-visible) path {
     transition: transform var(--motion-fast) var(--ease-out), opacity 100ms var(--ease-out);
   }
+}
+
+.headerTools {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  margin-inline-start: auto;
 }
