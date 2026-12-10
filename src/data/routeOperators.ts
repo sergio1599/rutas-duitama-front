@@ -1,3 +1,5 @@
+import { messages } from '../i18n'
+
 const operatorNames = {
   A: 'Trans Tundama S.A.',
   B: 'Héroes LTDA',
@@ -13,5 +15,5 @@ export function operatorFamily({ route_code }: Pick<RouteOperator, 'route_code'>
 
 export function operatorName(route: RouteOperator) {
   const family = operatorFamily(route)
-  return family ? operatorNames[family] : route.operator ?? 'Sin documentar'
+  return family ? operatorNames[family] : route.operator ?? messages().catalog.undocumented
 }

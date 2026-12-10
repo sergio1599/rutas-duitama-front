@@ -4,32 +4,19 @@ import { optionJourney } from './types'
 import type { BusSection, JourneyOption } from './types'
 import type { Planner } from './usePlanner'
 import styles from './Planner.module.css'
+import { formatDistance, useI18n } from '../i18n'
+import type { Messages } from '../i18n'
 
-const outcomes = {
-  no_journey: 'No se encontró un viaje para estos puntos. Prueba ajustarlos sobre una calle en el mapa.',
-  outside_coverage: 'Los puntos están fuera de la cobertura del catálogo.',
-  points_too_close: 'Los puntos están demasiado cerca para buscar un viaje en buseta.',
-  ready: '',
+function routeLabel(section: BusSection, t: Messages) {
+  return t.results.routeLabel(section.route_code, operatorName(section), section.direction)
 }
 
-function routeLabel(section: BusSection) {
-  return `Ruta ${section.route_code} · ${operatorName(section)} · sentido ${section.direction}`
-}
-
-function distance(meters: number) {
-  return meters >= 1000 ? `${(meters / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(meters)} m`
-}
-
-function StopDetails({ label }: { label: string }) {
-  return <p>{label}: consulta el punto señalado en el mapa.</p>
-}
-
-function SectionDetails({ section }: { section: BusSection }) {
+function SectionDetails({ section, t }: { section: BusSection; t: Messages }) {
   return <div>
-    <p><strong>{routeLabel(section)}</strong></p>
-    <StopDetails label="Abordaje sugerido" />
-    <StopDetails label="Descenso sugerido" />
-    <p>Abordaje y descenso sugeridos; acceso y parada sin confirmar. Separación respecto al trazado: {section.boarding.gap_m.toFixed(1)} m / {section.alighting.gap_m.toFixed(1)} m.</p>
+    <p><strong>{routeLabel(section, t)}</strong></p>
+    <p>{t.results.consultPoint(t.results.boardingSuggested)}</p>
+    <p>{t.results.consultPoint(t.results.alightingSuggested)}</p>
+    <p>{t.results.sectionNote(section.boarding.gap_m.toFixed(1), section.alighting.gap_m.toFixed(1))}</p>
   </div>
 }
 
@@ -39,6 +26,8 @@ function JourneyCard({ option, selected, expanded, onToggle }: {
   expanded: boolean
   onToggle: () => void
 }) {
+  const { t, lang } = useI18n()
+  const distance = (meters: number) => formatDistance(meters, lang)
   const walkId = useId()
   const detailsId = useId()
   const journey = optionJourney(option)
@@ -47,38 +36,38 @@ function JourneyCard({ option, selected, expanded, onToggle }: {
 
   return <li data-journey-expanded={expanded}>
     <button type="button" className={styles.alternative} data-operator-family={option.kind === 'direct' ? operatorFamily(option.journey) : undefined}
-      aria-label={sections.map(routeLabel).join(' → ')} aria-pressed={selected} aria-describedby={walkId} aria-expanded={expanded}
+      aria-label={sections.map(section => routeLabel(section, t)).join(' → ')} aria-pressed={selected} aria-describedby={walkId} aria-expanded={expanded}
       aria-controls={expanded ? detailsId : undefined} onClick={onToggle}>
       <span className={styles.cardRoutes}>
         {sections.map(section => <span className={styles.cardRoute} key={section.pattern_id}>
           <span className={styles.routePill} data-operator-family={operatorFamily(section)}>{section.route_code}</span>
           <span className={styles.routeInfo}>
             <span className={styles.operatorName}>{operatorName(section)}</span>
-            <span className={styles.direction}>Sentido {section.direction}</span>
+            <span className={styles.direction}>{t.results.direction(section.direction)}</span>
           </span>
         </span>)}
       </span>
       <span className={styles.cardMeta}>
-        <span className={styles.walkTotal} id={walkId}>{distance(walkTotal)} a pie</span>
-        <span className={styles.activeHint} aria-hidden="true">{selected && 'En el mapa'}</span>
+        <span className={styles.walkTotal} id={walkId}>{t.results.walkTotal(distance(walkTotal))}</span>
+        <span className={styles.activeHint} aria-hidden="true">{selected && t.results.onMap}</span>
       </span>
     </button>
     {expanded && <div className={styles.activeTrip} id={detailsId}>
-      <h3>Tramos del viaje</h3>
-      <ol className={styles.legs} role="list" aria-label="Tramos en orden">
+      <h3>{t.results.legsHeading}</h3>
+      <ol className={styles.legs} role="list" aria-label={t.results.legsLabel}>
         {journey.legs.map((leg, index) => {
           const route = leg.kind === 'bus' ? sections[index === 3 ? 1 : 0] : null
-          const label = route ? `Buseta ${route.route_code}` : index === 0 ? 'Caminata de entrada' : index === 2 && option.kind === 'transfer' ? 'Transbordo a pie' : 'Caminata de salida'
+          const label = route ? t.results.bus(route.route_code) : index === 0 ? t.results.walkIn : index === 2 && option.kind === 'transfer' ? t.results.walkTransfer : t.results.walkOut
           return <li key={index} data-operator-family={route ? operatorFamily(route) : undefined} data-leg={leg.kind === 'walk' ? 'walk' : index === 1 ? 'bus-one' : 'bus-two'}>
-            <span>{label}{route && <small>{operatorName(route)} · sentido {route.direction}</small>}</span>
+            <span>{label}{route && <small>{t.results.operatorDirection(operatorName(route), route.direction)}</small>}</span>
             <strong>{distance(leg.distance_m)}</strong>
           </li>
         })}
       </ol>
       <details className={styles.stopDetails}>
-        <summary>Detalles de abordaje y descenso</summary>
-        {sections.map(section => <SectionDetails key={section.pattern_id} section={section} />)}
-        <p>El camino a pie puede empezar o terminar en una calle cercana al lugar elegido. La distancia mostrada corresponde al tramo dibujado en el mapa.</p>
+        <summary>{t.results.stopDetails}</summary>
+        {sections.map(section => <SectionDetails key={section.pattern_id} section={section} t={t} />)}
+        <p>{t.results.walkNote}</p>
       </details>
     </div>}
   </li>
@@ -86,6 +75,7 @@ function JourneyCard({ option, selected, expanded, onToggle }: {
 
 export function JourneyResults({ planner }: { planner: Planner }) {
   const { state } = planner
+  const { t } = useI18n()
   const groupId = useId()
   const resultsRef = useRef<HTMLElement>(null)
   const [disclosure, setDisclosure] = useState<{ requestId: number; id: string | null }>()
@@ -103,28 +93,28 @@ export function JourneyResults({ planner }: { planner: Planner }) {
     document.addEventListener('click', closeOutside, true)
     return () => document.removeEventListener('click', closeOutside, true)
   }, [expandedId, state.requestId])
-  const message = state.status === 'loading' ? 'Buscando viajes…'
+  const message = state.status === 'loading' ? t.results.searching
     : state.status === 'error' ? state.message
     : state.status === 'ready' ? state.result.outcome === 'no_journey' && (state.result.search_limited || state.result.provider_incomplete)
-      ? 'No pudimos verificar un viaje completo entre estos puntos en esta búsqueda.'
-      : outcomes[state.result.outcome]
-    : 'Elige el origen y el destino para buscar.'
+      ? t.results.unverified
+      : state.result.outcome === 'ready' ? '' : t.results[state.result.outcome]
+    : t.results.idle
   const options = state.status === 'ready' ? state.result.alternatives : []
   const limitedWithoutResults = state.status === 'ready' && state.result.outcome === 'no_journey' && state.result.search_limited
   const groups = [
-    { kind: 'direct', label: 'Viajes directos', options: options.filter(option => option.kind === 'direct') },
-    { kind: 'transfer', label: 'Con transbordo', options: options.filter(option => option.kind === 'transfer') },
+    { kind: 'direct', label: t.results.direct, options: options.filter(option => option.kind === 'direct') },
+    { kind: 'transfer', label: t.results.transfer, options: options.filter(option => option.kind === 'transfer') },
   ].filter(group => group.options.length > 0)
 
-  return <section ref={resultsRef} className={styles.results} data-status={state.status} aria-label="Resultados del viaje">
+  return <section ref={resultsRef} className={styles.results} data-status={state.status} aria-label={t.results.label}>
     <div className={styles.resultsHeader}>
-      {options.length > 0 && <h2>Alternativas de viaje</h2>}
-      <p className={styles.fieldMessage} role="status" aria-live="polite">{message || (options.length > 0 ? `${options.length} ${options.length === 1 ? 'alternativa disponible' : 'alternativas disponibles'}` : '')}</p>
+      {options.length > 0 && <h2>{t.results.heading}</h2>}
+      <p className={styles.fieldMessage} role="status" aria-live="polite">{message || (options.length > 0 ? t.results.count(options.length) : '')}</p>
     </div>
     {state.status === 'ready' && <>
       {(limitedWithoutResults || state.result.provider_incomplete) && <div className={styles.searchNotice}>
-        {limitedWithoutResults && <p>Evaluamos solo parte de las combinaciones posibles.</p>}
-        {state.result.provider_incomplete && <p>El proveedor no pudo comprobar todas las caminatas.</p>}
+        {limitedWithoutResults && <p>{t.results.partial}</p>}
+        {state.result.provider_incomplete && <p>{t.results.providerIncomplete}</p>}
       </div>}
       {groups.map(group => <div className={styles.alternativeGroup} key={group.kind}>
         <div className={styles.groupHeader}>

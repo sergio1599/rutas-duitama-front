@@ -4,6 +4,7 @@ import type { Endpoint } from './types'
 import type { Planner } from './usePlanner'
 import { PlaceInput } from './PlaceInput'
 import styles from './Planner.module.css'
+import { useI18n } from '../i18n'
 
 type Props = {
   planner: Planner
@@ -12,6 +13,7 @@ type Props = {
 }
 
 export function JourneyForm({ planner, picking, onPick }: Props) {
+  const { t } = useI18n()
   const [locationMessage, setLocationMessage] = useState('')
   const locationGeneration = useRef(0)
   const { origin, destination, status } = planner.state
@@ -24,34 +26,34 @@ export function JourneyForm({ planner, picking, onPick }: Props) {
   function locate() {
     const generation = ++locationGeneration.current
     if (!navigator.geolocation) {
-      setLocationMessage('Ubicación no disponible.')
+      setLocationMessage(t.planner.locationUnavailable)
       return
     }
-    setLocationMessage('Solicitando ubicación…')
+    setLocationMessage(t.planner.requestingLocation)
     navigator.geolocation.getCurrentPosition(position => {
       if (generation !== locationGeneration.current) return
       const { latitude: lat, longitude: lon } = position.coords
       // Bounds of the documented routes, with a margin for nearby streets.
       if (lat < 5.755 || lat > 5.877 || lon < -73.098 || lon > -72.982) {
-        setLocationMessage('Tu ubicación está fuera de la cobertura de Duitama. Elige un origen dentro de la ciudad.')
+        setLocationMessage(t.planner.locationOutside)
         return
       }
       planner.choose('origin', {
         id: 'current-location',
-        label: 'Mi ubicación',
+        label: t.planner.myLocation,
         point: { lat, lon },
       })
-      setLocationMessage('Ubicación elegida como origen.')
+      setLocationMessage(t.planner.locationChosen)
     }, () => {
-      if (generation === locationGeneration.current) setLocationMessage('No se pudo obtener tu ubicación.')
+      if (generation === locationGeneration.current) setLocationMessage(t.planner.locationFailed)
     }, { timeout: 10000, maximumAge: 0 })
   }
 
   return (
     <section className={styles.planner} aria-labelledby="planner-title" onChange={() => { locationGeneration.current++ }}>
       <div className={styles.formHeader}>
-        <h2 id="planner-title">Origen y destino</h2>
-        <Button type="button" variant="outline" className={styles.swap} aria-label="Intercambiar origen y destino" title="Intercambiar origen y destino" onClick={() => {
+        <h2 id="planner-title">{t.planner.title}</h2>
+        <Button type="button" variant="outline" className={styles.swap} aria-label={t.planner.swap} title={t.planner.swap} onClick={() => {
           locationGeneration.current++
           planner.swap()
         }}>
@@ -63,14 +65,14 @@ export function JourneyForm({ planner, picking, onPick }: Props) {
       <div className={styles.formBody}>
       <div className={styles.endpoints}>
         <PlaceInput planner={planner} endpoint="origin" onPick={onPick} picking={picking}
-          extraAction={<Button type="button" variant="ghost" className={styles.secondaryAction} aria-label="Usar mi ubicación como origen" onClick={locate}>Mi ubicación</Button>}
+          extraAction={<Button type="button" variant="ghost" className={styles.secondaryAction} aria-label={t.planner.useMyLocation} onClick={locate}>{t.planner.myLocation}</Button>}
           extraStatus={locationMessage} />
         <PlaceInput planner={planner} endpoint="destination" onPick={onPick} picking={picking} />
       </div>
-      {picking && <Button type="button" variant="outline" className={styles.cancelPick} onClick={() => onPick?.(null)}>Cancelar selección en mapa</Button>}
+      {picking && <Button type="button" variant="outline" className={styles.cancelPick} onClick={() => onPick?.(null)}>{t.planner.cancelMapPick}</Button>}
       <details className={styles.privacy}>
-        <summary>Cómo usamos tu búsqueda</summary>
-        <p role="note" aria-label="Procesamiento externo">Desde tres caracteres, enviamos texto a servicios externos para sugerir lugares. Los puntos elegidos se usan para nombrarlos y calcular caminatas.</p>
+        <summary>{t.planner.privacySummary}</summary>
+        <p role="note" aria-label={t.planner.privacyLabel}>{t.planner.privacyBody}</p>
       </details>
       </div>
       <div className={styles.formActions}>
@@ -79,9 +81,9 @@ export function JourneyForm({ planner, picking, onPick }: Props) {
             <circle cx="10.5" cy="10.5" r="5.5" />
             <path d="m15 15 4 4" />
           </svg>
-          Buscar viajes
+          {t.planner.search}
         </Button>
-        {status === 'loading' && <Button type="button" variant="outline" onClick={planner.cancel}>Cancelar búsqueda</Button>}
+        {status === 'loading' && <Button type="button" variant="outline" onClick={planner.cancel}>{t.planner.cancelSearch}</Button>}
       </div>
     </section>
   )

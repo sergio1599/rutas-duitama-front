@@ -65,6 +65,12 @@ Las pruebas de interfaz ejecutan el hook, el adaptador, WebCrypto y Leaflet real
 
 Validación local de este incremento con Node 24: 117 pruebas unitarias y los 14 escenarios Playwright pasan; tipos, lint, verificación de datos y build estándar pasan. Tras resolver las restricciones iniciales de ejecución, se generaron capturas y se revisó A3-1 en escritorio y móvil con teselas fixture. Los resultados de CI se comprueban por separado en GitHub.
 
+## Idiomas
+
+La interfaz está en español (predeterminado), inglés, francés y portugués. El selector del encabezado (globo + código) cambia el idioma al instante y guarda la elección en `localStorage` (`rutas-duitama-language`). Sin elección guardada se usa el primer idioma compatible del navegador y, si no hay ninguno, español. `<html lang>` sigue al idioma activo.
+
+Los textos viven en `src/i18n/messages/`: `es.ts` define las claves y el tipo `Messages`; `en.ts`, `fr.ts` y `pt.ts` deben cubrir todas (una prueba lo verifica). Los componentes usan `useI18n()` y el código fuera de React usa `messages()`. No se traducen nombres de lugares, códigos de ruta, operadores, títulos de documentos oficiales ni los diagnósticos técnicos de integridad de datos. Las pruebas unitarias fijan el español en `src/test/setup.ts` y Playwright usa `locale: 'es-CO'`.
+
 ## Alcance y flujo
 
 React 19, TypeScript 6, Vite 8, Leaflet 1.9, React Leaflet 5, Vitest 5 y Playwright. El frontend conserva el explorador estático y consume la API opcional del planificador directo para buscar lugares y caminatas. Horarios, operación vigente y paraderos siguen sin verificar.

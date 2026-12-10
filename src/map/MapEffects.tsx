@@ -3,6 +3,7 @@ import { useMap } from 'react-leaflet'
 import type { LatLng } from '../data/types'
 import type { Endpoint, Point } from '../planner/types'
 import styles from '../components/RouteViewport.module.css'
+import { useI18n } from '../i18n'
 
 export const defaultMapCenter: [number, number] = [5.825, -73.035]
 export const defaultMapZoom = 13
@@ -13,8 +14,9 @@ function canAnimateMap() {
 
 export function RecenterMapControl({ hasRoute, onFit }: { hasRoute: boolean; onFit: () => void }) {
   const map = useMap()
+  const { t } = useI18n()
   return <div className="leaflet-top leaflet-right">
-    <button className={`leaflet-control ${styles.recenter}`} type="button" aria-label="Centrar mapa" title="Centrar mapa"
+    <button className={`leaflet-control ${styles.recenter}`} type="button" aria-label={t.map.center} title={t.map.center}
       onPointerDown={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()} onClick={event => {
         event.stopPropagation()
         if (hasRoute) onFit()
@@ -46,14 +48,14 @@ export function MapEffects({ positions, fitRequest }: { positions: readonly LatL
 
 export function MapPickControl({ picking, onPick }: { picking: Endpoint; onPick: (point: Point) => void }) {
   const map = useMap()
-  const label = picking === 'origin' ? 'origen' : 'destino'
+  const { t } = useI18n()
   return <div className="planner-map-pick leaflet-top leaflet-right">
     <div className="leaflet-control" onPointerDown={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}>
       <button type="button" onClick={event => {
         event.stopPropagation()
         const center = map.getCenter()
         onPick({ lat: center.lat, lon: center.lng })
-      }}>Confirmar centro del mapa como {label}</button>
+      }}>{picking === 'origin' ? t.map.confirmOrigin : t.map.confirmDestination}</button>
     </div>
   </div>
 }

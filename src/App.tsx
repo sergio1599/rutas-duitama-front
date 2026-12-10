@@ -7,6 +7,8 @@ import { RouteViewport } from './components/RouteViewport'
 import { initialRoute, routeCodes, sourceLabel } from './data/catalog'
 import { useHistoricalCatalog } from './hooks/useHistoricalCatalog'
 import { useHistoricalRoute } from './hooks/useHistoricalRoute'
+import { useI18n } from './i18n'
+import { LanguageSwitcher } from './components/LanguageSwitcher'
 import styles from './App.module.css'
 import { useThemePreference } from './hooks/useThemePreference'
 import { usePlanner } from './planner/usePlanner'
@@ -15,13 +17,11 @@ import { JourneyResults } from './planner/JourneyResults'
 import { optionJourney } from './planner/types'
 import type { Endpoint } from './planner/types'
 
-const themeOptions = {
+const themeIcons = {
   light: {
-    label: 'Claro',
     icon: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5" /></>,
   },
   dark: {
-    label: 'Oscuro',
     icon: <path d="M20.9 13.4A9 9 0 0 1 10.6 3.1a9 9 0 1 0 10.3 10.3Z" />,
   },
 }
@@ -32,7 +32,8 @@ export default function App(): ReactElement {
   const menuButton = useRef<HTMLButtonElement>(null)
   const theme = useThemePreference()
   const nextAppearance = theme.appearance === 'dark' ? 'light' : 'dark'
-  const nextTheme = themeOptions[nextAppearance]
+  const nextTheme = themeIcons[nextAppearance]
+  const { t } = useI18n()
   const planner = usePlanner()
   const [editingRequest, setEditingRequest] = useState<number | null>(null)
   const viewport = useRef<HTMLDivElement>(null)
@@ -65,17 +66,17 @@ export default function App(): ReactElement {
   const entry = catalog ? catalog.routes.find(item => item.id === selectedId) ?? initialRoute(catalog) : null
   const { state, retry } = useHistoricalRoute(entry)
   const route = state.status === 'ready' ? state.route : null
-  const statusMessage = catalogLoad.state.status === 'loading' ? 'Cargando catálogo histórico…'
+  const statusMessage = catalogLoad.state.status === 'loading' ? t.app.loadingCatalog
     : catalogLoad.state.status === 'error' ? catalogLoad.state.message
-    : !entry ? 'No hay sentidos documentados en este catálogo.'
-    : state.status === 'loading' ? `Cargando recorrido ${entry.id}…`
+    : !entry ? t.app.noDirections
+    : state.status === 'loading' ? t.app.loadingRoute(entry.id)
     : state.status === 'error' ? state.message
-    : state.status === 'needs_review' ? `${entry.id}: Pendiente de revisión. No hay un trazado utilizable.`
-    : state.status === 'ready' ? `Recorrido ${entry.id} disponible: ${state.route.from} → ${state.route.to}.` : ''
+    : state.status === 'needs_review' ? t.app.needsReview(entry.id)
+    : state.status === 'ready' ? t.app.routeReady(entry.id, state.route.from, state.route.to) : ''
 
   return (
     <Theme className={styles.app} appearance={theme.appearance} accentColor="blue" grayColor="slate" radius="medium">
-      <a className={styles.skipLink} href="#contenido">Saltar al contenido</a>
+      <a className={styles.skipLink} href="#contenido">{t.app.skipLink}</a>
       <header className={styles.header}>
         <div className={styles.headerContent} data-menu-open={menuOpen} onKeyDown={event => {
           if (event.key === 'Escape' && menuOpen) {
@@ -84,7 +85,7 @@ export default function App(): ReactElement {
           }
         }}>
           <button type="button" className={styles.menuToggle} ref={menuButton}
-            aria-label="Menú de navegación" aria-expanded={menuOpen} aria-controls="menu-movil"
+            aria-label={t.app.menu} aria-expanded={menuOpen} aria-controls="menu-movil"
             onClick={() => setMenuOpen(open => !open)}>
             <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" />
@@ -98,9 +99,9 @@ export default function App(): ReactElement {
             <span className={styles.brandMark} aria-hidden="true" />
             Rutas Duitama
           </a>
-          <span className={styles.currentView}>{mode === 'plan' ? 'Planear viaje' : 'Explorar rutas'}</span>
+          <span className={styles.currentView}>{mode === 'plan' ? t.app.plan : t.app.explore}</span>
           <div id="menu-movil" className={styles.headerMenu}>
-          <nav className={styles.modes} aria-label="Modo de consulta">
+          <nav className={styles.modes} aria-label={t.app.modes}>
             <button type="button" aria-pressed={mode === 'plan'} onClick={() => {
               if (menuOpen) menuButton.current?.focus()
               openPlanner()
@@ -109,7 +110,7 @@ export default function App(): ReactElement {
                 <circle cx="6" cy="5" r="2" /><circle cx="18" cy="19" r="2" />
                 <path d="M8 5h7.5a3.5 3.5 0 0 1 0 7h-7a3.5 3.5 0 0 0 0 7H16" />
               </svg>
-              Planear viaje
+              {t.app.plan}
             </button>
             <button type="button" aria-pressed={mode === 'explore'} onClick={() => {
               setMenuOpen(false)
@@ -123,38 +124,41 @@ export default function App(): ReactElement {
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
                 <path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15" />
               </svg>
-              Explorar rutas
+              {t.app.explore}
             </button>
           </nav>
           </div>
-          <button type="button" className={styles.themeToggle}
-            aria-label={`Cambiar a modo ${nextTheme.label.toLowerCase()}`}
-            onClick={() => theme.choosePreference(nextAppearance)}>
-            <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              {nextTheme.icon}
-            </svg>
-          </button>
+          <div className={styles.headerTools}>
+            <LanguageSwitcher />
+            <button type="button" className={styles.themeToggle}
+              aria-label={nextAppearance === 'light' ? t.app.switchToLight : t.app.switchToDark}
+              onClick={() => theme.choosePreference(nextAppearance)}>
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                {nextTheme.icon}
+              </svg>
+            </button>
+          </div>
         </div>
       </header>
       <main className={styles.main} id="contenido" tabIndex={-1}>
         <div className={styles.intro}>
           <div className={styles.introCopy}>
-            <h1>{mode === 'explore' ? 'Catálogo histórico' : 'Planificador de viajes'}</h1>
-            <p>{mode === 'explore' ? 'Consulta las rutas y sus sentidos documentados.' : 'Compara viajes directos y con un transbordo.'}</p>
+            <h1>{mode === 'explore' ? t.app.exploreTitle : t.app.planTitle}</h1>
+            <p>{mode === 'explore' ? t.app.exploreLead : t.app.planLead}</p>
           </div>
           <p className={styles.notice}>
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="9" /><path d="M12 7.5v4.7l3 1.8" />
             </svg>
-            Recorrido histórico de 2016. Operación actual sin confirmar
+            {t.app.notice}
           </p>
         </div>
         <div className={styles.layout} data-mode={mode} data-map-only={mapOnly || !!picking} data-show-results={!!summary} data-route-details={routeDetailsOpen} data-planner-status={planner.state.status}>
           <section className={styles.selection} aria-labelledby="selection-heading" hidden={mode!=='explore'}>
-            <h2 id="selection-heading">Elige un recorrido</h2>
+            <h2 id="selection-heading">{t.app.selectionHeading}</h2>
             {catalog && entry && <div className={styles.controls}>
               <div>
-                <label htmlFor="route-code">Ruta histórica</label>
+                <label htmlFor="route-code">{t.app.routeCode}</label>
                 <RouteAutocomplete id="route-code" value={entry.route_code}
                   options={routeCodes(catalog).map(code => ({
                     value: code, label: code,
@@ -167,7 +171,7 @@ export default function App(): ReactElement {
                   }} />
               </div>
               <div>
-                <label htmlFor="route-direction">Sentido del recorrido</label>
+                <label htmlFor="route-direction">{t.app.routeDirection}</label>
                 <RouteAutocomplete key={entry.route_code} id="route-direction" value={entry.id}
                   options={catalog.routes.filter(item => item.route_code === entry.route_code).map(item => ({
                     value: item.id, label: `${item.id} · ${sourceLabel(item.from)} → ${sourceLabel(item.to)}`,
@@ -177,21 +181,21 @@ export default function App(): ReactElement {
             </div>}
             <p className={styles.loadStatus} role="status" aria-live="polite" aria-atomic="true">{statusMessage}</p>
             {(catalogLoad.state.status === 'error' || state.status === 'error') && (
-              <Button className={styles.retry} type="button" onClick={catalogLoad.state.status === 'error' ? catalogLoad.retry : retry}>Reintentar carga</Button>
+              <Button className={styles.retry} type="button" onClick={catalogLoad.state.status === 'error' ? catalogLoad.retry : retry}>{t.app.retryLoad}</Button>
             )}
-            <p className={styles.selectionNote}>Los trazados registrados son una referencia histórica. Los horarios y las condiciones actuales del servicio están sin confirmar.</p>
-            {(route || state.status === 'needs_review') && <button type="button" className={styles.mobileAction} onClick={() => setRouteDetailsOpen(true)}>Detalle del recorrido</button>}
+            <p className={styles.selectionNote}>{t.app.selectionNote}</p>
+            {(route || state.status === 'needs_review') && <button type="button" className={styles.mobileAction} onClick={() => setRouteDetailsOpen(true)}>{t.app.routeDetails}</button>}
           </section>
           {mode === 'plan' && <div className={styles.searchPanel}>
             {summary ? (
-              <section className={styles.summary} aria-label="Búsqueda actual">
+              <section className={styles.summary} aria-label={t.app.currentSearch}>
                 <div className={styles.summaryHeader}>
-                  <h2>Tu viaje</h2>
-                  <Button type="button" size="2" variant="soft" onClick={editSearch}>Editar búsqueda</Button>
+                  <h2>{t.app.yourTrip}</h2>
+                  <Button type="button" size="2" variant="soft" onClick={editSearch}>{t.app.editSearch}</Button>
                 </div>
                 <dl className={styles.summaryPlaces}>
-                  <div><dt>Origen</dt><dd>{planner.state.origin.chosen?.label}</dd></div>
-                  <div><dt>Destino</dt><dd>{planner.state.destination.chosen?.label}</dd></div>
+                  <div><dt>{t.app.origin}</dt><dd>{planner.state.origin.chosen?.label}</dd></div>
+                  <div><dt>{t.app.destination}</dt><dd>{planner.state.destination.chosen?.label}</dd></div>
                 </dl>
               </section>
             ) : <JourneyForm planner={planner} picking={picking} onPick={endpoint => {
@@ -207,32 +211,32 @@ export default function App(): ReactElement {
           <div className={styles.viewport} ref={viewport}>
             <RouteViewport route={route} appearance={theme.appearance} plannerOverlay={mode === 'plan' ? { origin: planner.state.origin.chosen?.point ?? null, destination: planner.state.destination.chosen?.point ?? null, alternative, picking } : undefined} onPick={point => {
               if (!picking) return
-              planner.choose(picking, { id: `map-${picking}`, label: 'Punto seleccionado', point })
+              planner.choose(picking, { id: `map-${picking}`, label: t.app.mapPoint, point })
               stopPicking()
             }} />
           </div>
           {mode === 'plan' && <div className={styles.results} id="alternativas" tabIndex={-1}>
             {summary && <div className={styles.sheetActions}>
-              <button type="button" className={styles.mobileAction} onClick={editSearch}>Editar búsqueda</button>
-              <button type="button" className={styles.mobileAction} onClick={() => setMapOnly(true)}>Ver mapa</button>
+              <button type="button" className={styles.mobileAction} onClick={editSearch}>{t.app.editSearch}</button>
+              <button type="button" className={styles.mobileAction} onClick={() => setMapOnly(true)}>{t.app.viewMap}</button>
             </div>}
             <JourneyResults planner={planner} />
           </div>}
           {mode === 'explore' && entry && (route || state.status === 'needs_review') && (
             <div className={styles.details}>
-              <button type="button" className={styles.mobileAction} onClick={() => setRouteDetailsOpen(false)}>Volver a recorridos</button>
+              <button type="button" className={styles.mobileAction} onClick={() => setRouteDetailsOpen(false)}>{t.app.backToRoutes}</button>
               <RouteDetails entry={entry} route={route} />
             </div>
           )}
           {(picking || mapOnly) && <button type="button" className={`${styles.mobileAction} ${styles.returnToPanel}`} onClick={() => {
             if (picking) stopPicking()
             setMapOnly(false)
-          }}>{picking ? 'Cancelar selección en mapa' : 'Ver alternativas'}</button>}
+          }}>{picking ? t.app.cancelMapPick : t.app.viewAlternatives}</button>}
         </div>
       </main>
       <footer className={styles.footer}>
-        <p>El mapa no confirma si los puntos de abordaje y descenso son seguros o permitidos.</p>
-        <p>Datos históricos: <a href="https://www.openstreetmap.org/copyright">© colaboradores de OpenStreetMap</a>, bajo <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>.</p>
+        <p>{t.app.footerSafety}</p>
+        <p>{t.app.footerDataPrefix} <a href="https://www.openstreetmap.org/copyright">{t.app.footerDataContributors}</a>, {t.app.footerDataLicense} <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>.</p>
       </footer>
     </Theme>
   )

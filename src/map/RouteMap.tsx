@@ -1,5 +1,4 @@
 import { operatorFamily, operatorName } from '../data/routeOperators'
-import { Button } from '@radix-ui/themes'
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactElement } from 'react'
 import { MapContainer, Polyline, useMap } from 'react-leaflet'
@@ -12,6 +11,7 @@ import type { Point } from '../planner/types'
 import { TileLayerStatus } from './TileLayerStatus'
 import type { Basemap, MapAppearance } from './config'
 import styles from '../components/RouteViewport.module.css'
+import { useI18n } from '../i18n'
 
 function DesktopWheelZoom() {
   const map = useMap()
@@ -38,6 +38,7 @@ function DesktopWheelZoom() {
 
 export function RouteMap({ route, plannerOverlay, onPick = () => {}, basemap, appearance }: { route: HistoricalRoute | null; basemap: Basemap; appearance: MapAppearance; plannerOverlay?: PlannerOverlay; onPick?: (point: Point) => void }): ReactElement {
   const [fitRequest, setFitRequest] = useState(0)
+  const { t } = useI18n()
   const isPlanner = plannerOverlay !== undefined
   const alternative = plannerOverlay?.alternative
   const firstBus = alternative && ('first' in alternative ? alternative.first : alternative)
@@ -49,21 +50,17 @@ export function RouteMap({ route, plannerOverlay, onPick = () => {}, basemap, ap
   return <>
     <div className={styles.toolbar}>
       <div className={styles.caption}>
-        <strong>{isPlanner ? alternative ? 'Viaje sugerido' : 'Mapa de Duitama' : route ? `${route.id} · Recorrido histórico` : 'Recorrido histórico'}</strong>
-        {plannerOverlay?.picking ? 'Toca el mapa o muévelo con las flechas y confirma su centro.'
-          : alternative ? <div className={styles.legend} aria-label="Leyenda del viaje">
-            <span data-leg="walk">A pie</span>
+        <strong>{isPlanner ? alternative ? t.map.suggestedTrip : t.map.duitamaMap : route ? t.map.historicalRouteOf(route.id) : t.map.historicalRoute}</strong>
+        {plannerOverlay?.picking ? t.map.pickHint
+          : alternative ? <div className={styles.legend} aria-label={t.map.legend}>
+            <span data-leg="walk">{t.map.walk}</span>
             {firstBus && <span data-operator-family={operatorFamily(firstBus)}>{firstBus.route_code} · {operatorName(firstBus)}</span>}
             {secondBus && <span data-leg="bus-two" data-operator-family={operatorFamily(secondBus)}>{secondBus.route_code} · {operatorName(secondBus)}</span>}
           </div>
-          : isPlanner ? <span className={styles.mapLocation}>Boyacá, Colombia</span> : route ? `${route.from} → ${route.to}` : 'Sin recorrido para mostrar.'}
+          : isPlanner ? <span className={styles.mapLocation}>Boyacá, Colombia</span> : route ? `${route.from} → ${route.to}` : t.map.noRoute}
       </div>
       <div className={styles.toolbarActions}>
-        {alternative && <a className={styles.resultsLink} href="#alternativas">Ver alternativas</a>}
-        {(alternative || !isPlanner) && <Button className={styles.fit} size="2" variant="soft" type="button" disabled={!positions} onClick={() => setFitRequest(value => value + 1)}>
-          <span className={styles.fitMark} aria-hidden="true" />
-          {isPlanner ? 'Ver viaje completo' : 'Recentrar recorrido'}
-        </Button>}
+        {alternative && <a className={styles.resultsLink} href="#alternativas">{t.map.viewAlternatives}</a>}
       </div>
     </div>
     <MapContainer center={defaultMapCenter} zoom={defaultMapZoom} className={styles.map} scrollWheelZoom={false}>

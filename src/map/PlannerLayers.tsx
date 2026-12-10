@@ -2,6 +2,8 @@ import { operatorFamily } from '../data/routeOperators'
 import { divIcon } from 'leaflet'
 import { Marker, Polyline, Tooltip, useMapEvents } from 'react-leaflet'
 import type { Alternative, Endpoint, Point, TransferAlternative } from '../planner/types'
+import { useI18n } from '../i18n'
+import type { Messages } from '../i18n'
 
 export type PlannerOverlay = {
   origin: Point | null
@@ -19,27 +21,27 @@ const icons = {
   transferBoarding: divIcon({ className: 'planner-pin planner-pin-transfer-boarding', html: '<span aria-hidden="true">2</span>', iconSize: [28, 28], iconAnchor: [14, 28] }),
 }
 
-function itinerary(alternative: Alternative | TransferAlternative) {
+function itinerary(alternative: Alternative | TransferAlternative, { map: t }: Messages) {
   if ('first' in alternative) {
     const { first, second } = alternative
     return {
       stops: [
-        { icon: icons.boarding, point: first.boarding.position.point, label: `Abordaje sugerido de la ruta ${first.route_code}` },
-        { icon: icons.transferAlighting, point: first.alighting.position.point, label: `Descenso para transbordar de la ruta ${first.route_code}` },
-        { icon: icons.transferBoarding, point: second.boarding.position.point, label: `Abordaje de transbordo en la ruta ${second.route_code}` },
-        { icon: icons.alighting, point: second.alighting.position.point, label: `Descenso sugerido de la ruta ${second.route_code}` },
+        { icon: icons.boarding, point: first.boarding.position.point, label: t.boardingOf(first.route_code) },
+        { icon: icons.transferAlighting, point: first.alighting.position.point, label: t.transferAlightingOf(first.route_code) },
+        { icon: icons.transferBoarding, point: second.boarding.position.point, label: t.transferBoardingOn(second.route_code) },
+        { icon: icons.alighting, point: second.alighting.position.point, label: t.alightingOf(second.route_code) },
       ],
-      labels: ['Caminata de entrada', `Buseta ${first.route_code} · recorrido histórico`, 'Caminata de transbordo',
-        `Buseta ${second.route_code} · recorrido histórico`, 'Caminata de salida'],
+      labels: [t.walkIn, t.busHistorical(first.route_code), t.walkTransfer,
+        t.busHistorical(second.route_code), t.walkOut],
     }
   }
 
   return {
     stops: [
-      { icon: icons.boarding, point: alternative.boarding.position.point, label: 'Abordaje sugerido' },
-      { icon: icons.alighting, point: alternative.alighting.position.point, label: 'Descenso sugerido' },
+      { icon: icons.boarding, point: alternative.boarding.position.point, label: t.boardingSuggested },
+      { icon: icons.alighting, point: alternative.alighting.position.point, label: t.alightingSuggested },
     ],
-    labels: ['Caminata de entrada', `Buseta ${alternative.route_code} · recorrido histórico`, 'Caminata de salida'],
+    labels: [t.walkIn, t.busHistorical(alternative.route_code), t.walkOut],
   }
 }
 
@@ -47,12 +49,13 @@ export function PlannerLayers({ overlay, onPick }: { overlay: PlannerOverlay; on
   useMapEvents({ click: event => {
     if (overlay.picking) onPick({ lat: event.latlng.lat, lon: event.latlng.lng })
   } })
+  const { t } = useI18n()
   const alternative = overlay.alternative
-  const mapJourney = alternative ? itinerary(alternative) : null
+  const mapJourney = alternative ? itinerary(alternative, t) : null
   return <>
     {(['origin', 'destination'] as const).map(endpoint => {
       const point = overlay[endpoint]
-      const label = endpoint === 'origin' ? 'Origen elegido' : 'Destino elegido'
+      const label = endpoint === 'origin' ? t.map.originChosen : t.map.destinationChosen
       return point && <Marker key={endpoint} position={[point.lat, point.lon]} icon={icons[endpoint]} title={label} alt={label}>
         <Tooltip>{label}</Tooltip>
       </Marker>

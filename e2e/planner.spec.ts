@@ -288,7 +288,7 @@ test('keyboard_journey_and_catalog', async ({ page }) => {
   await alternative.focus()
   await alternative.press('Enter')
   await expect(alternative).toHaveAttribute('aria-pressed', 'true')
-  const recenter = page.getByRole('button', { name: /^(Centrar mapa|Ver viaje completo)$/ })
+  const recenter = page.getByRole('button', { name: 'Centrar mapa' })
   await recenter.press('Enter')
   await selectMode(page, 'Explorar rutas', true)
   await page.getByRole('combobox', { name: 'Sentido del recorrido' }).focus()
