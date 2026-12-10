@@ -1,5 +1,17 @@
 # Rutas Duitama — Frontend
 
+El código original de este repositorio se distribuye bajo la [licencia MIT](LICENSE). Los datos históricos derivados de OpenStreetMap mantienen su atribución y su [licencia ODbL](https://www.openstreetmap.org/copyright).
+
+Rutas Duitama ayuda a quienes se mueven en buseta por Duitama a explorar recorridos y comparar opciones entre dos lugares. El planificador muestra alternativas directas y con un transbordo, con la distancia estimada a pie. [Abrir la aplicación](https://rutas-duitama-front.amplify.app/)
+
+## Despliegue y costes
+
+El frontend React y Vite se publica en AWS Amplify Gen 3 desde `main`. Amplify ejecuta `npm ci` y `npm run build`, y publica `dist`. El navegador consulta la API del planificador en API Gateway, que envía las solicitudes a Lambda. El backend se despliega desde su propio repositorio mediante GitHub Actions. [Repositorio y configuración del backend](https://github.com/sergio1599/rutas-duitama-back/blob/main/infra/aws-lambda-deployment.md)
+
+La cuenta usa **Amplify Basic (USD 0 al mes)** con los excedentes desactivados. El 10 de diciembre de 2026, el ciclo de Amplify registraba 150,6 de 18.000 segundos de vCPU y 315 de 1.000.000 solicitudes. Cost Explorer mostraba USD 0 de gasto estimado para la cuenta del 1 al 9 de diciembre, sin desglose por servicio. Ese valor corresponde al periodo observado. Lambda, API Gateway y CloudWatch se facturan aparte según su consumo. [Precios de Amplify](https://aws.amazon.com/amplify/pricing/) · [Lambda](https://aws.amazon.com/lambda/pricing/) · [API Gateway](https://aws.amazon.com/api-gateway/pricing/) · [CloudWatch](https://aws.amazon.com/cloudwatch/pricing/)
+
+La clave de OpenRouteService se configura solo en el backend. El frontend recibe la URL pública de la API y, si se usa CARTO, una clave de mapa visible en el navegador que puede restringirse por dominio. El catálogo histórico deriva de OpenStreetMap y se atribuye bajo ODbL. [Procedencia del catálogo](docs/data/catalog-provenance.md) · [Licencia de datos de OpenStreetMap](https://www.openstreetmap.org/copyright)
+
 Catálogo de recorridos históricos urbanos de Duitama. Permite consultar 26 rutas y 52 sentidos, seleccionar ruta y sentido con controles nativos y explorar los trazados que cuentan con evidencia suficiente.
 
 **Recorrido histórico de 2016. Operación actual sin confirmar.** La entrega contiene los 52 sentidos de las 26 rutas con geometría histórica auditada: 45 recuperados automáticamente y siete con revisión documentada de identidad por `ref` ausente. El explorador sigue admitiendo pendientes sin dibujar líneas ni descargar geometría; sus regresiones usan fixtures explícitas. Los datos ausentes se muestran como «Sin documentar».
