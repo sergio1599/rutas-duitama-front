@@ -317,3 +317,24 @@ test.describe('on Android Firefox, which has no install prompt', () => {
     await expect(dialog).toHaveCount(0)
   })
 })
+
+test('header clears the iOS status bar and notch at every width', async ({ page }) => {
+  await page.goto('./')
+  // Without viewport-fit=cover, iOS reports every safe-area inset as 0 and the header sits under the status bar.
+  expect(await page.locator('meta[name="viewport"]').getAttribute('content')).toContain('viewport-fit=cover')
+  const headerRules = await page.evaluate(() => {
+    const rules: string[] = []
+    const walk = (list: CSSRuleList, inMedia: string) => {
+      for (const rule of list) {
+        if (rule instanceof CSSMediaRule) { if (window.matchMedia(rule.conditionText).matches) walk(rule.cssRules, rule.conditionText) }
+        else if (rule instanceof CSSStyleRule && /(^|[\s,])\._?header[_\w-]*($|[\s,{])/.test(rule.selectorText) && !rule.selectorText.includes(' ')) rules.push(rule.cssText)
+      }
+      return inMedia
+    }
+    for (const sheet of document.styleSheets) walk(sheet.cssRules, '')
+    return rules.join('\n')
+  })
+  expect(headerRules).toContain('safe-area-inset-top')
+  expect(headerRules).toContain('safe-area-inset-left')
+  expect(headerRules).toContain('safe-area-inset-right')
+})
