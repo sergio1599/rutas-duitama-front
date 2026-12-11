@@ -6,6 +6,7 @@ import type { HistoricalRoute } from '../data/types'
 import { es } from '../i18n/messages/es'
 import type { LiveLocation, LocationStatus } from '../location/useLiveLocation'
 import type { Fix } from '../location/progress'
+import { liveDotZIndexOffset, stopPinZIndexOffset } from './config'
 
 const route: HistoricalRoute = {
   id: 'A3-1', from: 'Cerro Pino', to: 'San Luis', operator: 'Tundama',
@@ -52,6 +53,15 @@ it('draws one dot and an accuracy circle with the fix radius', () => {
   expect(circles[0].getRadius()).toBe(25)
   expect(document.querySelector('.live-location-accuracy')).not.toBeNull()
   expect(dots()[0]).toHaveAttribute('title', es.location.you)
+})
+
+it('draws the dot above the trip pins and the accuracy circle under them', () => {
+  render(<RouteViewport route={null} location={located(fix(5.83, -73.03))} />)
+  const [marker] = layersOf(Marker)
+  expect(marker.options.zIndexOffset).toBe(liveDotZIndexOffset)
+  expect(liveDotZIndexOffset).toBeGreaterThan(stopPinZIndexOffset)
+  expect(marker.options.pane).toBe('markerPane')
+  expect(layersOf(Circle)[0].options.pane).toBe('overlayPane')
 })
 
 it('moves the same dot on a new fix', () => {
@@ -184,6 +194,25 @@ it('holds a reading that arrives during the follow zoom until the zoom ends', ()
   expect(panTo).toHaveBeenCalledOnce()
   expect(panTo.mock.calls[0][0]).toEqual([5.832, -73.032])
   expect(onChange).not.toHaveBeenCalled()
+})
+
+it('pans again when follow is turned back on after being turned off during the follow zoom', () => {
+  // The follow zoom never ends (no zoomend): follow is turned off while it is in flight.
+  const setView = LeafletMap.prototype.setView
+  vi.spyOn(LeafletMap.prototype, 'setView').mockImplementation(function (this: LeafletMap, center, zoom, options) {
+    if (zoom !== 17) return setView.call(this, center, zoom, options)
+    this.fire('zoomstart')
+    return this
+  })
+  const onChange = vi.fn()
+  const { rerender } = render(<RouteViewport route={route} location={located(fix(5.83, -73.03))} follow={{ active: true, onChange }} />)
+  const panTo = vi.spyOn(map!, 'panTo')
+  rerender(<RouteViewport route={route} location={located(fix(5.83, -73.03))} follow={{ active: false, onChange }} />)
+  rerender(<RouteViewport route={route} location={located(fix(5.831, -73.031))} follow={{ active: true, onChange }} />)
+  expect(panTo).toHaveBeenCalledOnce()
+  expect(panTo.mock.calls[0][0]).toEqual([5.831, -73.031])
+  rerender(<RouteViewport route={route} location={located(fix(5.832, -73.032))} follow={{ active: true, onChange }} />)
+  expect(panTo).toHaveBeenCalledTimes(2)
 })
 
 it('refits the route when follow becomes null', () => {

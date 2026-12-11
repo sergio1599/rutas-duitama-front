@@ -68,6 +68,8 @@ export function FollowCamera({ fix, follow }: { fix: Fix | null; follow: Follow 
     map.on('zoomstart', onZoomStart)
     map.on('zoomend', onZoomEnd)
     return () => {
+      // Follow turned off mid-zoom: its zoomend is no longer ours to wait for, so re-enabling pans at once.
+      ownZoom.current = false
       pending.current = null
       map.off('dragstart', release)
       map.off('zoomstart', onZoomStart)

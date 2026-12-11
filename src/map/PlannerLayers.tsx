@@ -4,6 +4,7 @@ import { Marker, Polyline, Tooltip, useMapEvents } from 'react-leaflet'
 import type { Alternative, Endpoint, Point, TransferAlternative } from '../planner/types'
 import { useI18n } from '../i18n'
 import type { Messages } from '../i18n'
+import { stopPinZIndexOffset } from './config'
 
 export type PlannerOverlay = {
   origin: Point | null
@@ -61,7 +62,7 @@ export function PlannerLayers({ overlay, onPick }: { overlay: PlannerOverlay; on
       </Marker>
     })}
     {alternative && mapJourney?.stops.map(({ icon, point, label }) =>
-      <Marker key={`${alternative.id}-${label}`} position={[point.lat, point.lon]} icon={icon} title={label} alt={label} zIndexOffset={1000}>
+      <Marker key={`${alternative.id}-${label}`} position={[point.lat, point.lon]} icon={icon} title={label} alt={label} zIndexOffset={stopPinZIndexOffset}>
         <Tooltip>{label}</Tooltip>
       </Marker>)}
     {alternative?.legs.map((leg, index) => {

@@ -33,3 +33,9 @@ export function getBasemap(appearance: MapAppearance): Basemap {
     carto: false,
   }
 }
+
+// Marker stacking in the marker pane (Leaflet adds the marker's screen y): trip stops above other markers,
+// and the live dot above the stops, so riders always see themselves (they stand on B when getting off).
+// The accuracy circle is a path in the overlay pane, under every marker.
+export const stopPinZIndexOffset = 1000
+export const liveDotZIndexOffset = 10_000

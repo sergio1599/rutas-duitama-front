@@ -56,6 +56,7 @@ Referencia visual de la opción 1 (pantallas 1A y 1B): https://claude.ai/artifac
 - Se usa `enableHighAccuracy: true` solo durante un viaje; fuera del viaje, `false`. Al iniciar o finalizar el viaje, la vigilancia se reinicia con la opción correspondiente.
 - Si el documento queda oculto, se detiene la vigilancia y se reinicia al volver visible. Así se evitan lecturas viejas acumuladas.
 - **Punto en el mapa:** círculo azul de unos 18 px con borde blanco y halo de precisión con radio igual a `accuracy` en metros (`L.circle`). No pulsa ni se anima. Se dibuja por encima de las líneas de ruta y por debajo de los pines A/B/O/D.
+  - *Enmienda (10 de diciembre de 2026):* el punto se dibuja por encima de los pines y el halo de precisión sigue por debajo. Al bajarse, la persona está sobre B y el pin la tapaba por completo justo cuando más necesita verse.
 - **Cámara al entrar:** con la primera lectura válida, el mapa se centra en el usuario solo si está dentro de la cobertura y no hay alternativa ni recorrido dibujado. Fuera de cobertura, el punto se dibuja sin mover la cámara.
 - **Control «Mi ubicación»** (44 px, debajo del control Centrar existente). Centra en el punto y, si no hay permiso o hubo error, vuelve a pedir la ubicación. Si el permiso está denegado, el estado accesible explica cómo activarlo en el navegador.
 - Pista del permiso: el texto «El punto azul eres tú» aparece en el mapa la primera vez que llega una ubicación y desaparece pronto (opcional, a criterio del implementador).
