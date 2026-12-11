@@ -26,6 +26,17 @@ describe('PwaInstallButton', () => {
     expect(state.promptInstall).toHaveBeenCalledTimes(1)
   })
 
+  it('hands focus back once the browser prompt closes, because the action disappears', async () => {
+    const afterPrompt = vi.fn()
+    let close!: () => void
+    const state = pwa({ install: 'native', promptInstall: vi.fn(() => new Promise<void>(resolve => { close = resolve })) })
+    inTheme(<PwaInstallButton pwa={state} onPromptClosed={afterPrompt} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Instalar app' }))
+    expect(afterPrompt).not.toHaveBeenCalled()
+    await act(async () => { close() })
+    expect(afterPrompt).toHaveBeenCalledTimes(1)
+  })
+
   it('explains Add to Home Screen on iOS and returns focus to the action when closed', async () => {
     inTheme(<PwaInstallButton pwa={pwa({ install: 'help', help: 'ios-safari' })} />)
     const trigger = screen.getByRole('button', { name: 'Instalar app' })

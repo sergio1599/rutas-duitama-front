@@ -132,7 +132,8 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
               {t.app.explore}
             </button>
           </nav>
-          <PwaInstallButton pwa={pwa} className={styles.installAction} />
+          <PwaInstallButton pwa={pwa} className={styles.installAction}
+            onPromptClosed={() => (menuOpen ? menuButton.current : document.getElementById('contenido'))?.focus()} />
           </div>
           <div className={styles.headerTools}>
             <LanguageSwitcher />

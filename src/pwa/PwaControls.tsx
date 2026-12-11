@@ -10,11 +10,18 @@ const installIcon = (
   </svg>
 )
 
-/** Install action shared by the mobile menu and the desktop header: native prompt, or manual steps per platform; absent where installing is not possible. */
-export function PwaInstallButton({ pwa, className }: { pwa: Pwa; className?: string }): ReactElement | null {
+/**
+ * Install action shared by the mobile menu and the desktop header: native prompt, or manual steps per platform; absent where installing is not possible.
+ * A browser prompt can be used once, so the action disappears with it: `onPromptClosed` lets the page move focus somewhere that stays.
+ */
+export function PwaInstallButton({ pwa, className, onPromptClosed }: { pwa: Pwa; className?: string; onPromptClosed?: () => void }): ReactElement | null {
   const { t } = useI18n()
   if (pwa.install === 'native') {
-    return <button type="button" className={className} onClick={() => void pwa.promptInstall()}>{installIcon}{t.pwa.install}</button>
+    const prompt = async () => {
+      await pwa.promptInstall()
+      onPromptClosed?.()
+    }
+    return <button type="button" className={className} onClick={() => void prompt()}>{installIcon}{t.pwa.install}</button>
   }
   if (pwa.install !== 'help' || !pwa.help) return null
   const help = t.pwa.help[pwa.help]
