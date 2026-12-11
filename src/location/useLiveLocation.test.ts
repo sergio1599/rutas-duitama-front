@@ -133,6 +133,17 @@ describe('useLiveLocation', () => {
     expect(clearWatch).toHaveBeenCalled()
   })
 
+  it('retry bypasses a denied permission query', async () => {
+    const { watchPosition } = setup({ permission: 'denied' })
+    const { result } = renderHook(() => useLiveLocation({ highAccuracy: false }))
+    await flush()
+    expect(watchPosition).not.toHaveBeenCalled()
+    act(() => result.current.retry())
+    await flush()
+    expect(watchPosition).toHaveBeenCalledTimes(1)
+    expect(result.current.status).toBe('locating')
+  })
+
   it('clears the watch on unmount and ignores a late permission answer', async () => {
     const { clearWatch, watchPosition } = setup()
     const first = renderHook(() => useLiveLocation({ highAccuracy: false }))

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Fix } from './progress'
 
 export type LocationStatus = 'idle' | 'locating' | 'active' | 'denied' | 'unavailable' | 'error'
@@ -9,7 +9,11 @@ export function useLiveLocation({ highAccuracy }: { highAccuracy: boolean }): Li
   const [fix, setFix] = useState<Fix | null>(null)
   const [attempt, setAttempt] = useState(0)
 
-  const retry = useCallback(() => setAttempt((n) => n + 1), [])
+  const forced = useRef(false)
+  const retry = useCallback(() => {
+    forced.current = true
+    setAttempt((n) => n + 1)
+  }, [])
 
   useEffect(() => {
     const geo = typeof navigator === 'undefined' ? undefined : navigator.geolocation
@@ -68,8 +72,10 @@ export function useLiveLocation({ highAccuracy }: { highAccuracy: boolean }): Li
       document.addEventListener('visibilitychange', onVisibility)
     }
 
+    const skipGate = forced.current
+    forced.current = false
     const query = navigator.permissions?.query
-    if (typeof query === 'function') {
+    if (!skipGate && typeof query === 'function') {
       let pending: Promise<PermissionStatus>
       try {
         pending = query.call(navigator.permissions, { name: 'geolocation' })
