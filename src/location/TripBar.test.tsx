@@ -181,9 +181,10 @@ describe('TripBar', () => {
   it('shows the route badge, the copy and finishes from a full-width button', () => {
     const onFinish = vi.fn()
     const heroes = { ...direct, route_code: 'B7' }
-    render(<TripBar journey={heroes} progress={run(heroes, fix(100, 0), fix(100, 300))} location={live()} onFinish={onFinish} />)
+    render(<TripBar journey={heroes} progress={run(heroes, fix(100, 0), fix(100, 300))} location={live()} onFinish={onFinish} className="sheet" />)
     const bar = screen.getByRole('region', { name: 'Viaje en curso' })
     expect(bar).toHaveAttribute('id', 'viaje')
+    expect(bar).toHaveClass('sheet')
     expect(within(bar).getByText('B7')).toHaveAttribute('data-operator-family', 'B')
     expect(bar).toHaveTextContent('En la buseta · Ruta B7, sentido 1')
     expect(bar).toHaveTextContent('Faltan ~300 m')

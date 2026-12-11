@@ -448,8 +448,13 @@ describe('trip in progress', () => {
     // The bar plays its exit, inert, before it unmounts and the list comes back.
     expect(bar).toHaveAttribute('data-state', 'closing')
     expect(bar).toHaveAttribute('inert')
-    expect(layout).toHaveAttribute('data-trip', 'false')
+    // The trip view (phone layout and header) holds until the exit ends, so nothing jumps under the bar.
+    expect(layout).toHaveAttribute('data-trip', 'true')
+    expect(header.querySelector('[data-trip=true]')).not.toBeNull()
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Viaje en curso' })).toBeNull())
+    expect(layout).toHaveAttribute('data-trip', 'false')
+    expect(header.querySelector('[data-trip=false]')).not.toBeNull()
+    expect(within(header).queryByText('Viaje en curso')).toBeNull()
     const again = screen.getByRole('button', { name: cardName })
     expect(again).toHaveAttribute('aria-pressed', 'true')
     await waitFor(() => expect(document.activeElement).toBe(again))
@@ -484,9 +489,9 @@ describe('trip in progress', () => {
     startFromCard()
     // Desktop: the search summary stays beside the bar, and editing the search ends the trip.
     fireEvent.click(screen.getByRole('button', { name: 'Editar búsqueda' }))
-    expect(document.querySelector('[data-trip]')).toHaveAttribute('data-trip', 'false')
     expect(screen.getByRole('combobox', { name: 'Origen' })).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Viaje en curso' })).toBeNull())
+    expect(document.querySelector('[data-trip]')).toHaveAttribute('data-trip', 'false')
   })
 
   it('hides the PWA update notice during a trip', async () => {

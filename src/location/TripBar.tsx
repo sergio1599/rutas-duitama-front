@@ -77,7 +77,7 @@ export function tripCopy(journey: Journey, progress: TripProgress, t: Messages, 
   return { stage, headline: t.trip.remaining(distance(progress.remainingM)), detail: toTarget, announce: stage, section }
 }
 
-export function TripBar({ journey, progress, location, onFinish, closing = false, onExited }: {
+export function TripBar({ journey, progress, location, onFinish, closing = false, onExited, className }: {
   journey: Journey
   progress: TripProgress
   location: LiveLocation
@@ -85,6 +85,8 @@ export function TripBar({ journey, progress, location, onFinish, closing = false
   /** The trip ended: play the exit, then call `onExited` so the page can unmount the bar. */
   closing?: boolean
   onExited?: () => void
+  /** Extra class for the page's layout (the phone bottom sheet). */
+  className?: string
 }): ReactElement {
   const { t, lang } = useI18n()
   const exited = useRef(onExited)
@@ -100,7 +102,7 @@ export function TripBar({ journey, progress, location, onFinish, closing = false
   const legShare = progress.status === 'arrived' ? 1
     : progress.legLengthM > 0 ? Math.min(1, progress.alongM / progress.legLengthM) : 0
 
-  return <section id="viaje" className={styles.bar} tabIndex={-1} aria-label={t.trip.inProgress}
+  return <section id="viaje" className={className ? `${styles.bar} ${className}` : styles.bar} tabIndex={-1} aria-label={t.trip.inProgress}
     data-state={closing ? 'closing' : 'open'} inert={closing}
     onTransitionEnd={event => { if (closing && event.target === event.currentTarget) onExited?.() }}>
     <div className={styles.stageRow}>

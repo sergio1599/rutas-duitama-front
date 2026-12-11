@@ -75,6 +75,7 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
     focusCardAfterTrip.current = true
     trip.finish()
   }
+  // The trip view (phone layout, header) lasts as long as the bar, exit included, so nothing jumps mid-exit.
   const tripBarShown = tripBar.shown !== null
   // After the commit that brings the list back (a frame callback can run before it).
   useLayoutEffect(() => {
@@ -118,7 +119,7 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
     <Theme className={styles.app} appearance={theme.appearance} accentColor="blue" grayColor="slate" radius="medium">
       <a className={styles.skipLink} href="#contenido">{t.app.skipLink}</a>
       <header className={styles.header}>
-        <div className={styles.headerContent} data-menu-open={menuOpen} data-trip={trip.active} onKeyDown={event => {
+        <div className={styles.headerContent} data-menu-open={menuOpen} data-trip={tripBarShown} onKeyDown={event => {
           if (event.key === 'Escape' && menuOpen) {
             setMenuOpen(false)
             menuButton.current?.focus()
@@ -139,7 +140,7 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
             <span className={styles.brandMark} aria-hidden="true" />
             Rutas Duitama
           </a>
-          <span className={styles.currentView}>{trip.active ? t.trip.inProgress : mode === 'plan' ? t.app.plan : t.app.explore}</span>
+          <span className={styles.currentView}>{tripBarShown ? t.trip.inProgress : mode === 'plan' ? t.app.plan : t.app.explore}</span>
           <div id="menu-movil" className={styles.headerMenu}>
           <nav className={styles.modes} aria-label={t.app.modes}>
             <button type="button" aria-pressed={mode === 'plan'} onClick={() => {
@@ -197,7 +198,7 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
             {t.app.notice}
           </p>
         </div>
-        <div className={styles.layout} data-mode={mode} data-map-only={mapOnly || !!picking} data-show-results={!!summary} data-route-details={routeDetailsOpen} data-planner-status={planner.state.status} data-trip={trip.active}>
+        <div className={styles.layout} data-mode={mode} data-map-only={mapOnly || !!picking} data-show-results={!!summary} data-route-details={routeDetailsOpen} data-planner-status={planner.state.status} data-trip={tripBarShown}>
           <section className={styles.selection} aria-labelledby="selection-heading" hidden={mode!=='explore'}>
             <h2 id="selection-heading">{t.app.selectionHeading}</h2>
             {catalog && entry && <div className={styles.controls}>
@@ -260,8 +261,8 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
             }} location={live} follow={trip.active ? { active: following, onChange: setFollowing } : null} />
           </div>
           {tripBar.shown && <div className={styles.tripPanel}>
-            <TripBar journey={tripBar.shown.journey} progress={tripBar.shown.progress} location={live} onFinish={finishTrip}
-              closing={tripBar.closing} onExited={tripBar.done} />
+            <TripBar className={styles.tripSheet} journey={tripBar.shown.journey} progress={tripBar.shown.progress} location={live}
+              onFinish={finishTrip} closing={tripBar.closing} onExited={tripBar.done} />
           </div>}
           {mode === 'plan' && !tripBar.shown && <div className={styles.results} id="alternativas" tabIndex={-1}>
             {summary && <div className={styles.sheetActions}>
