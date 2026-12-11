@@ -1,10 +1,13 @@
 import { operatorFamily, operatorName } from '../data/routeOperators'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 import { MapContainer, Polyline, useMap } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { HistoricalRoute } from '../data/types'
 import { defaultMapCenter, defaultMapZoom, MapEffects, MapPickControl, RecenterMapControl } from './MapEffects'
+import { LiveLocationLayer } from './LiveLocationLayer'
+import { FollowCamera, InitialCentering, LocationControl } from './LocationControls'
+import type { Follow } from './LocationControls'
 import { PlannerLayers } from './PlannerLayers'
 import type { PlannerOverlay } from './PlannerLayers'
 import type { Point } from '../planner/types'
@@ -12,6 +15,7 @@ import { TileLayerStatus } from './TileLayerStatus'
 import type { Basemap, MapAppearance } from './config'
 import styles from '../components/RouteViewport.module.css'
 import { useI18n } from '../i18n'
+import type { LiveLocation } from '../location/useLiveLocation'
 
 function DesktopWheelZoom() {
   const map = useMap()
@@ -36,8 +40,15 @@ function DesktopWheelZoom() {
   return null
 }
 
-export function RouteMap({ route, plannerOverlay, onPick = () => {}, basemap, appearance }: { route: HistoricalRoute | null; basemap: Basemap; appearance: MapAppearance; plannerOverlay?: PlannerOverlay; onPick?: (point: Point) => void }): ReactElement {
+export function RouteMap({ route, plannerOverlay, onPick = () => {}, basemap, appearance, location, follow = null }: { route: HistoricalRoute | null; basemap: Basemap; appearance: MapAppearance; plannerOverlay?: PlannerOverlay; onPick?: (point: Point) => void; location?: LiveLocation; follow?: Follow | null }): ReactElement {
   const [fitRequest, setFitRequest] = useState(0)
+  const inTrip = follow !== null
+  const wasInTrip = useRef(inTrip)
+  useEffect(() => {
+    // Ending a trip hands the camera back to the route.
+    if (wasInTrip.current && !inTrip) setFitRequest(value => value + 1)
+    wasInTrip.current = inTrip
+  }, [inTrip])
   const { t } = useI18n()
   const isPlanner = plannerOverlay !== undefined
   const alternative = plannerOverlay?.alternative
@@ -69,8 +80,13 @@ export function RouteMap({ route, plannerOverlay, onPick = () => {}, basemap, ap
       {!plannerOverlay && positions && <Polyline className={family ? `historical-line operator-line-${family}` : 'historical-line'} positions={positions} pathOptions={{ weight: 5, opacity: 1 }} />}
       {plannerOverlay && <PlannerLayers overlay={plannerOverlay} onPick={onPick} />}
       {plannerOverlay?.picking && <MapPickControl picking={plannerOverlay.picking} onPick={onPick} />}
-      {!plannerOverlay?.picking && <RecenterMapControl hasRoute={!!positions} onFit={() => setFitRequest(value => value + 1)} />}
+      {location?.fix && <LiveLocationLayer fix={location.fix} />}
+      {!plannerOverlay?.picking && <RecenterMapControl hasRoute={!!positions} onFit={() => setFitRequest(value => value + 1)}>
+        {location && <LocationControl location={location} follow={follow} />}
+      </RecenterMapControl>}
       <MapEffects positions={positions} fitRequest={fitRequest} />
+      {location && <InitialCentering fix={location.fix} hasRoute={!!positions} inTrip={inTrip} />}
+      {location && follow && <FollowCamera fix={location.fix} follow={follow} />}
     </MapContainer>
   </>
 }

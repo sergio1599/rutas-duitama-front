@@ -104,6 +104,17 @@ export const en: Messages = {
     walkOut: 'Walk from the bus',
     busHistorical: code => `Bus ${code} · historical route`,
   },
+  location: {
+    you: 'Your location',
+    showMine: 'Show my location',
+    follow: 'Follow me',
+    following: 'Following you',
+    denied: 'Location blocked. Turn it on in your browser settings to see your dot on the map.',
+    unavailable: 'This device does not provide location.',
+    error: 'We could not get your location. Tap to try again.',
+    privacy: 'Your location is used only on this device.',
+    hint: 'The blue dot is you',
+  },
   planner: {
     title: 'Origin and destination',
     swap: 'Swap origin and destination',

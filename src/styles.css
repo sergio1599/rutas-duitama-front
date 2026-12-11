@@ -129,6 +129,10 @@ button:disabled { cursor: default; }
 .planner-pin-transfer-boarding { background: #933926; border-radius: 6px; }
 .planner-map-pick button { max-width: 13rem; min-height: 44px; border: 2px solid var(--accent); border-radius: .55rem; padding: .6rem; background: var(--surface); color: var(--ink); font-family: inherit; cursor: pointer; }
 
+/* Live location: a still dot (no pulse) over the routes and a faint accuracy halo. */
+.live-location-dot { box-sizing: border-box; border: 3px solid #fff; border-radius: 50%; background: #1f66e0; box-shadow: 0 1px 4px #101b3199; }
+.leaflet-overlay-pane .live-location-accuracy { fill: #1f66e0; fill-opacity: .15; stroke: #1f66e0; stroke-opacity: .25; }
+
 .leaflet-overlay-pane .historical-line,
 .leaflet-overlay-pane .bus-one-line { stroke: var(--route-one); }
 .leaflet-overlay-pane .bus-two-line { stroke: var(--route-two); }

@@ -17,6 +17,9 @@
   box-shadow: var(--shadow);
 }
 .map .recenter:active { background: var(--accent-soft); color: var(--accent-ink); }
+.map .locate[data-follow=off] { border: 2px solid var(--accent); color: var(--accent-ink); }
+.map .locate[data-follow=on] { border-color: var(--solid); background: var(--solid); color: var(--solid-ink); }
+.map .locate[data-follow=on] svg { fill: currentColor; }
 .toolbarActions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
 .resultsLink { display: none; font-size: .8125rem; font-weight: 650; }
 .legend { display: flex; flex-wrap: wrap; gap: .25rem .5rem; }

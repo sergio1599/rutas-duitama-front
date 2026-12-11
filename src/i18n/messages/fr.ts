@@ -104,6 +104,17 @@ export const fr: Messages = {
     walkOut: 'Marche depuis le bus',
     busHistorical: code => `Bus ${code} · tracé historique`,
   },
+  location: {
+    you: 'Votre position',
+    showMine: 'Afficher ma position',
+    follow: 'Me suivre',
+    following: 'Suivi activé',
+    denied: 'Localisation bloquée. Activez-la dans les réglages du navigateur pour voir votre point sur la carte.',
+    unavailable: 'Cet appareil ne fournit pas de localisation.',
+    error: 'Impossible d’obtenir votre position. Touchez pour réessayer.',
+    privacy: 'Votre position est utilisée uniquement sur cet appareil.',
+    hint: 'Le point bleu, c’est vous',
+  },
   planner: {
     title: 'Départ et arrivée',
     swap: 'Inverser départ et arrivée',

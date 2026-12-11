@@ -104,6 +104,17 @@ export const pt: Messages = {
     walkOut: 'Caminhada a partir do ônibus',
     busHistorical: code => `Ônibus ${code} · percurso histórico`,
   },
+  location: {
+    you: 'Sua localização',
+    showMine: 'Mostrar minha localização',
+    follow: 'Seguir-me',
+    following: 'Seguindo você',
+    denied: 'Localização bloqueada. Ative-a nas configurações do navegador para ver seu ponto no mapa.',
+    unavailable: 'Este dispositivo não oferece localização.',
+    error: 'Não foi possível obter sua localização. Toque para tentar novamente.',
+    privacy: 'Sua localização é usada apenas neste dispositivo.',
+    hint: 'O ponto azul é você',
+  },
   planner: {
     title: 'Origem e destino',
     swap: 'Inverter origem e destino',

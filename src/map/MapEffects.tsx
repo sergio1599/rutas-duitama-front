@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import type { ReactNode } from 'react'
 import { useMap } from 'react-leaflet'
 import type { LatLng } from '../data/types'
 import type { Endpoint, Point } from '../planner/types'
@@ -8,11 +9,11 @@ import { useI18n } from '../i18n'
 export const defaultMapCenter: [number, number] = [5.825, -73.035]
 export const defaultMapZoom = 13
 
-function canAnimateMap() {
+export function canAnimateMap() {
   return !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
 }
 
-export function RecenterMapControl({ hasRoute, onFit }: { hasRoute: boolean; onFit: () => void }) {
+export function RecenterMapControl({ hasRoute, onFit, children }: { hasRoute: boolean; onFit: () => void; children?: ReactNode }) {
   const map = useMap()
   const { t } = useI18n()
   return <div className="leaflet-top leaflet-right">
@@ -26,6 +27,7 @@ export function RecenterMapControl({ hasRoute, onFit }: { hasRoute: boolean; onF
         <circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" /><path d="M12 2v3m0 14v3M2 12h3m14 0h3" />
       </svg>
     </button>
+    {children}
   </div>
 }
 

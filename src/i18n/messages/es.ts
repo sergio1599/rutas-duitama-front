@@ -102,6 +102,17 @@ export const es = {
     walkOut: 'Caminata de salida',
     busHistorical: (code: string) => `Buseta ${code} · recorrido histórico`,
   },
+  location: {
+    you: 'Tu ubicación',
+    showMine: 'Mostrar mi ubicación',
+    follow: 'Seguirme',
+    following: 'Siguiéndote',
+    denied: 'Ubicación bloqueada. Actívala en los ajustes del navegador para ver tu punto en el mapa.',
+    unavailable: 'Este dispositivo no ofrece ubicación.',
+    error: 'No pudimos obtener tu ubicación. Toca para reintentar.',
+    privacy: 'Tu ubicación se usa solo en este dispositivo.',
+    hint: 'El punto azul eres tú',
+  },
   planner: {
     title: 'Origen y destino',
     swap: 'Intercambiar origen y destino',
