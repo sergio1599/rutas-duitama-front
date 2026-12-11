@@ -455,6 +455,19 @@ describe('trip in progress', () => {
     await waitFor(() => expect(document.activeElement).toBe(again))
   })
 
+  it('focuses the selected card even when a frame runs before the list is back', async () => {
+    stubGeolocation()
+    stubPlanner()
+    render(<App />)
+    await planJourney()
+    const bar = startFromCard()
+    // Browsers may run a frame callback before React commits the list; a synchronous frame reproduces that order.
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 0 })
+    fireEvent.click(within(bar).getByRole('button', { name: 'Finalizar viaje' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Viaje en curso' })).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: cardName })))
+  })
+
   it('ends the trip when switching to explore or editing the search', async () => {
     stubGeolocation()
     stubPlanner()

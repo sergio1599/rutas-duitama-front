@@ -1,5 +1,5 @@
 import { Button, Theme } from '@radix-ui/themes'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 import { RouteAutocomplete } from './components/RouteAutocomplete'
 import { RouteDetails } from './components/RouteDetails'
@@ -75,12 +75,13 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
     focusCardAfterTrip.current = true
     trip.finish()
   }
-  function tripBarExited() {
-    tripBar.done()
-    if (!focusCardAfterTrip.current) return
+  const tripBarShown = tripBar.shown !== null
+  // After the commit that brings the list back (a frame callback can run before it).
+  useLayoutEffect(() => {
+    if (tripBarShown || !focusCardAfterTrip.current) return
     focusCardAfterTrip.current = false
-    requestAnimationFrame(() => document.querySelector<HTMLElement>('#alternativas [aria-pressed=true]')?.focus())
-  }
+    document.querySelector<HTMLElement>('#alternativas [aria-pressed=true]')?.focus()
+  }, [tripBarShown])
 
   function openPlanner() {
     setMenuOpen(false)
@@ -260,7 +261,7 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
           </div>
           {tripBar.shown && <div className={styles.tripPanel}>
             <TripBar journey={tripBar.shown.journey} progress={tripBar.shown.progress} location={live} onFinish={finishTrip}
-              closing={tripBar.closing} onExited={tripBarExited} />
+              closing={tripBar.closing} onExited={tripBar.done} />
           </div>}
           {mode === 'plan' && !tripBar.shown && <div className={styles.results} id="alternativas" tabIndex={-1}>
             {summary && <div className={styles.sheetActions}>
