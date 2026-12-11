@@ -1,4 +1,5 @@
 import { expect, test as base } from '@playwright/test'
+import type { Route } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { DirectQuery, PlanResult } from '../src/planner/types'
@@ -12,6 +13,11 @@ export const destination = examples.direct_request.destination
 /** Every request that reached the API origin, so a spec can assert what left the device. */
 export const apiRequests: { url: string; body: string | null }[] = []
 
+/** Specs that override an API route call this first so the privacy checks still see the request. */
+export function recordApiRequest(route: Route) {
+  apiRequests.push({ url: route.request().url(), body: route.request().postData() })
+}
+
 export const test = base.extend<{ isolatedNetwork: void }>({
   isolatedNetwork: [async ({ page, baseURL }, use) => {
     const unexpected: string[] = []
@@ -21,7 +27,7 @@ export const test = base.extend<{ isolatedNetwork: void }>({
       if (url.origin === new URL(baseURL!).origin) return route.continue()
       if (url.origin === 'https://tiles.a3.test') return route.fulfill({ path: resolve('e2e/fixtures/tile.png'), contentType: 'image/png' })
       if (url.origin === 'https://api.planner.test') {
-        apiRequests.push({ url: url.href, body: route.request().postData() })
+        recordApiRequest(route)
         if (url.pathname.endsWith('/places/search')) {
           const query = route.request().postDataJSON().query
           return route.fulfill({ json: { schema_version: 1, places: [{ id: query, label: query, point: query === 'Origen ejemplo' ? origin : destination }] } })

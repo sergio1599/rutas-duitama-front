@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { directOptions } from '../src/test/journeyFixtures'
-import { apiRequests, examples, journey, test } from './network'
+import { apiRequests, examples, journey, recordApiRequest, test } from './network'
 
 const screenshots = '.superpowers/sdd/2026-12-10-ubicacion-en-vivo/screenshots'
 const M_PER_DEG = 111195
@@ -35,10 +35,14 @@ function straightJourney() {
 async function plan(page: Page) {
   // The search endpoints are the straight line's ends, so the planner accepts its geometry.
   await page.route('**/api/v1/places/search', route => {
+    recordApiRequest(route)
     const query = route.request().postDataJSON().query
     return route.fulfill({ json: { schema_version: 1, places: [{ id: query, label: query, point: query === 'Origen ejemplo' ? ORIGIN : DESTINATION }] } })
   })
-  await page.route('**/api/v1/journeys/options', route => route.fulfill({ json: directOptions(straightJourney()) }))
+  await page.route('**/api/v1/journeys/options', route => {
+    recordApiRequest(route)
+    return route.fulfill({ json: directOptions(straightJourney()) })
+  })
   await page.goto('./')
   for (const label of ['Origen', 'Destino']) {
     await page.getByRole('combobox', { name: label, exact: true }).fill(`${label} ejemplo`)
@@ -93,6 +97,8 @@ test.describe('with location permission', () => {
   test('no_location_requests_leave_the_device', async ({ page, context }) => {
     await plan(page)
     const before = apiRequests.length
+    // The recorder sees the overridden endpoints too, so a leak to them would show up below.
+    expect(apiRequests.map(r => new URL(r.url).pathname.split('/').pop())).toEqual(expect.arrayContaining(['search', 'options']))
     await page.getByRole('button', { name: 'Iniciar viaje' }).first().click()
     await expect(bar(page)).toBeVisible()
     for (const p of [A, north(400), B, DESTINATION]) {
@@ -103,6 +109,9 @@ test.describe('with location permission', () => {
     await page.getByRole('button', { name: 'Finalizar viaje' }).click()
     await expect(bar(page)).toHaveCount(0)
     expect(apiRequests.slice(before)).toEqual([])
+    // Due-north line: compare latitudes. The destination is skipped because it is the searched place.
+    const sent = apiRequests.map(r => `${r.url} ${r.body ?? ''}`).join('\n')
+    for (const fix of [A, north(400), B]) expect(sent).not.toContain(fix.lat.toFixed(5))
     const stored = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))
     expect(stored).not.toContain(String(A.lat).slice(0, 8))
     // The isolatedNetwork fixture also fails the test on any request outside the allowed origins.
