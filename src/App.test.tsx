@@ -428,7 +428,8 @@ describe('trip in progress', () => {
     expect(layout).toHaveAttribute('data-trip', 'true')
     expect(within(bar).getByRole('button', { name: 'Finalizar viaje' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Resultados del viaje' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Editar búsqueda' })).toBeNull()
+    // Desktop keeps the search summary next to the bar (CSS hides it on phones); sheet actions are gone.
+    expect(screen.getAllByRole('button', { name: 'Editar búsqueda' })).toHaveLength(1)
     const header = document.querySelector('header')!
     expect(header.querySelector('[data-trip=true]')).not.toBeNull()
     expect(within(header).getByText('Viaje en curso')).toBeInTheDocument()
@@ -444,7 +445,11 @@ describe('trip in progress', () => {
     expect(fitBounds).not.toHaveBeenCalled()
 
     fireEvent.click(within(bar).getByRole('button', { name: 'Finalizar viaje' }))
-    expect(screen.queryByRole('region', { name: 'Viaje en curso' })).toBeNull()
+    // The bar plays its exit, inert, before it unmounts and the list comes back.
+    expect(bar).toHaveAttribute('data-state', 'closing')
+    expect(bar).toHaveAttribute('inert')
+    expect(layout).toHaveAttribute('data-trip', 'false')
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Viaje en curso' })).toBeNull())
     const again = screen.getByRole('button', { name: cardName })
     expect(again).toHaveAttribute('aria-pressed', 'true')
     await waitFor(() => expect(document.activeElement).toBe(again))
@@ -456,8 +461,6 @@ describe('trip in progress', () => {
     render(<App />)
     await planJourney()
     startFromCard()
-    // Editing the search is not offered during a trip: the form summary and sheet actions give way to the bar.
-    expect(screen.queryByRole('button', { name: 'Editar búsqueda' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Explorar rutas' }))
     expect(screen.queryByRole('region', { name: 'Viaje en curso' })).toBeNull()
     expect(document.querySelector('[data-trip]')).toHaveAttribute('data-trip', 'false')
@@ -466,11 +469,11 @@ describe('trip in progress', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Planear viaje' }))
     await planJourney({ choosePlaces: false })
     startFromCard()
-    fireEvent.click(screen.getByRole('button', { name: 'Finalizar viaje' }))
-    // After the trip, editing the search is available again and does not restart anything.
-    fireEvent.click(screen.getAllByRole('button', { name: 'Editar búsqueda' })[0])
+    // Desktop: the search summary stays beside the bar, and editing the search ends the trip.
+    fireEvent.click(screen.getByRole('button', { name: 'Editar búsqueda' }))
+    expect(document.querySelector('[data-trip]')).toHaveAttribute('data-trip', 'false')
     expect(screen.getByRole('combobox', { name: 'Origen' })).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Viaje en curso' })).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Viaje en curso' })).toBeNull())
   })
 
   it('hides the PWA update notice during a trip', async () => {
@@ -484,6 +487,6 @@ describe('trip in progress', () => {
     startFromCard()
     expect(screen.queryByRole('region', { name: 'Actualización disponible' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Finalizar viaje' }))
-    expect(screen.getByRole('region', { name: 'Actualización disponible' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Actualización disponible' })).toBeInTheDocument()
   })
 })

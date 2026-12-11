@@ -70,9 +70,17 @@ describe('tripCopy', () => {
     const transferPrepare = copy(run(transfer, fix(100, 0), fix(100, 300), fix(100, 500)), transfer)
     expect(transferPrepare.headline).toBe('Prepárate: 1 a ~100 m')
 
-    // The engine moves to the next leg under 30 m; the copy still handles a bus leg that ends there.
-    const getOff = copy({ ...run(direct, fix(100, 0), fix(100, 300)), remainingM: 20, status: 'tracking' })
-    expect(getOff.headline).toBe('Bájate aquí (B)')
+    // Real fixes approaching and passing B: prepare, get off, then the final walk.
+    const approaching = run(direct, fix(100, 0), fix(100, 300), fix(100, 470))
+    const atB = advanceProgress(approaching, direct, fix(100, 590))
+    const pastB = advanceProgress(atB, direct, fix(140, 600))
+    expect([approaching, atB, pastB].map(p => copy(p).headline)).toEqual(['Prepárate: B a ~130 m', 'Bájate aquí (B)', 'Faltan ~60 m'])
+    expect(copy(atB).detail).toBe('para bajarte en B (punto sugerido)')
+    expect(copy(pastB).stage).toBe('Camina a tu destino')
+    expect(copy(atB).announce).not.toBe(copy(approaching).announce)
+
+    const atOne = run(transfer, fix(100, 0), fix(100, 300), fix(100, 590))
+    expect(copy(atOne, transfer).headline).toBe('Bájate aquí (1)')
   })
 
   it('shows arrived, weak signal, off route and need-location states', () => {
@@ -142,5 +150,31 @@ describe('TripBar', () => {
     render(<TripBar journey={direct} progress={startProgress(direct)} location={live({ status: 'error', fix: null, retry })} onFinish={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
     expect(retry).toHaveBeenCalledOnce()
+  })
+
+  it('plays the exit, then reports it once the transition ends or the fallback elapses', () => {
+    vi.useFakeTimers()
+    try {
+      const onExited = vi.fn()
+      const props = { journey: direct, progress: startProgress(direct), location: live(), onFinish: vi.fn(), onExited }
+      const { rerender } = render(<TripBar {...props} />)
+      const bar = screen.getByRole('region', { name: 'Viaje en curso' })
+      expect(bar).toHaveAttribute('data-state', 'open')
+      rerender(<TripBar {...props} closing />)
+      expect(bar).toHaveAttribute('data-state', 'closing')
+      expect(bar).toHaveAttribute('inert')
+      fireEvent.transitionEnd(bar)
+      expect(onExited).toHaveBeenCalledOnce()
+
+      onExited.mockClear()
+      rerender(<TripBar {...props} />)
+      rerender(<TripBar {...props} closing />)
+      vi.advanceTimersByTime(249)
+      expect(onExited).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(1)
+      expect(onExited).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

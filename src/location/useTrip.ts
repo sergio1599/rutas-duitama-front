@@ -31,3 +31,26 @@ export function useTrip(journey: Journey | null, fix: Fix | null): Trip {
 
   return { active: current !== null, progress: current?.progress ?? null, start, finish }
 }
+
+type Shown = { journey: Journey; progress: TripProgress }
+
+/**
+ * What the trip bar shows: the live trip, or for a moment after it ends its last state, so the bar can
+ * play its exit. `done()` drops it. Outside `enabled` (another mode) nothing is held.
+ */
+export function useTripPresence(journey: Journey | null, progress: TripProgress | null, enabled: boolean): {
+  shown: Shown | null
+  closing: boolean
+  done: () => void
+} {
+  const [held, setHeld] = useState<Shown | null>(null)
+  const live = enabled && journey && progress ? { journey, progress } : null
+  if (!enabled) {
+    if (held) setHeld(null)
+  } else if (live && (held?.journey !== live.journey || held.progress !== live.progress)) {
+    setHeld(live)
+  }
+  const done = useCallback(() => setHeld(null), [])
+  const shown = live ?? (enabled ? held : null)
+  return { shown, closing: shown !== null && live === null, done }
+}

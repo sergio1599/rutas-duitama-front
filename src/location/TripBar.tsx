@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
 import { operatorFamily } from '../data/routeOperators'
 import { formatDistance, useI18n } from '../i18n'
@@ -11,6 +12,8 @@ type Journey = Alternative | TransferAlternative
 export type TripCopy = { stage: string; headline: string; detail: string; announce: string }
 
 const noLocation: readonly LocationStatus[] = ['denied', 'error', 'unavailable']
+// Longest exit (--motion-fast, 160 ms) plus slack, for when no transitionend arrives (reduced motion, hidden tab).
+const exitFallbackMs = 250
 
 // The bus of the current leg, or the next one while walking to it (the last one on the final walk).
 function sectionAt(journey: Journey, legIndex: number): BusSection {
@@ -46,9 +49,13 @@ export function tripCopy(journey: Journey, progress: TripProgress, t: Messages, 
     const detail = progress.straightM === null ? toTarget : t.trip.straight(label, distance(progress.straightM))
     return { stage, headline: t.trip.offRoute, detail, announce: `${stage}. ${t.trip.offRoute}` }
   }
-  if (leg.kind === 'bus' && status === 'tracking' && progress.remainingM <= thresholds.arriveM) {
-    const headline = t.trip.getOff(label)
-    return { stage, headline, detail: toTarget, announce: `${stage}. ${headline}` }
+  // The engine leaves a bus leg once B (or 1) is under 30 m away, so "get off" belongs to the first
+  // metres of the walk that follows it.
+  const previous = journey.legs[legIndex - 1]
+  if (leg.kind === 'walk' && previous?.kind === 'bus' && status === 'tracking' && progress.alongM < thresholds.arriveM) {
+    const alight = legTarget(journey, legIndex - 1).label
+    const headline = t.trip.getOff(alight)
+    return { stage, headline, detail: t.trip.toAlight(alight), announce: `${stage}. ${headline}` }
   }
   if (leg.kind === 'bus' && status === 'tracking' && progress.remainingM <= thresholds.prepareM) {
     return {
@@ -62,20 +69,32 @@ export function tripCopy(journey: Journey, progress: TripProgress, t: Messages, 
   return { stage, headline: t.trip.remaining(distance(progress.remainingM)), detail: toTarget, announce: stage }
 }
 
-export function TripBar({ journey, progress, location, onFinish }: {
+export function TripBar({ journey, progress, location, onFinish, closing = false, onExited }: {
   journey: Journey
   progress: TripProgress
   location: LiveLocation
   onFinish: () => void
+  /** The trip ended: play the exit, then call `onExited` so the page can unmount the bar. */
+  closing?: boolean
+  onExited?: () => void
 }): ReactElement {
   const { t, lang } = useI18n()
+  const exited = useRef(onExited)
+  useEffect(() => { exited.current = onExited }, [onExited])
+  useEffect(() => {
+    if (!closing) return
+    const timer = setTimeout(() => exited.current?.(), exitFallbackMs)
+    return () => clearTimeout(timer)
+  }, [closing])
   const copy = tripCopy(journey, progress, t, lang)
   const section = sectionAt(journey, progress.legIndex)
   const needsLocation = !location.fix && noLocation.includes(location.status)
   const legShare = progress.status === 'arrived' ? 1
     : progress.legLengthM > 0 ? Math.min(1, progress.alongM / progress.legLengthM) : 0
 
-  return <section id="viaje" className={styles.bar} tabIndex={-1} aria-label={t.trip.inProgress}>
+  return <section id="viaje" className={styles.bar} tabIndex={-1} aria-label={t.trip.inProgress}
+    data-state={closing ? 'closing' : 'open'} inert={closing}
+    onTransitionEnd={event => { if (closing && event.target === event.currentTarget) onExited?.() }}>
     <div className={styles.stageRow}>
       <span className={styles.routePill} data-operator-family={operatorFamily(section)}>{section.route_code}</span>
       <p className={styles.stage}>{copy.stage}</p>

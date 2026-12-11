@@ -133,6 +133,12 @@
 
 .privacy { margin: 0; color: var(--muted); font-size: .75rem; line-height: 1.35; }
 
+/* Exit: faster than the entry. Reduced motion keeps only the fade. */
+.bar[data-state=closing] {
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .bar {
     translate: 0;
@@ -140,6 +146,10 @@
     @starting-style {
       translate: 0 100%;
     }
+  }
+  .bar[data-state=closing] {
+    translate: 0 100%;
+    transition: translate var(--motion-fast) var(--ease-out), opacity var(--motion-fast) var(--ease-out);
   }
 }
 

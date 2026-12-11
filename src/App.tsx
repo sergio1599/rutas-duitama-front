@@ -20,7 +20,7 @@ import { PwaInstallButton, PwaStatus } from './pwa/PwaControls'
 import { usePwa } from './pwa/usePwa'
 import { TripBar } from './location/TripBar'
 import { useLiveLocation } from './location/useLiveLocation'
-import { useTrip } from './location/useTrip'
+import { useTrip, useTripPresence } from './location/useTrip'
 
 const themeIcons = {
   light: {
@@ -58,8 +58,12 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
   const trip = useTrip(alternative, live.fix)
   useEffect(() => setTracking(trip.active), [trip.active])
   const [following, setFollowing] = useState(true)
+  const tripBar = useTripPresence(trip.active ? alternative : null, trip.progress, mode === 'plan')
+  // Set by "Finalizar viaje": once the bar has left, focus returns to the selected card.
+  const focusCardAfterTrip = useRef(false)
 
   function startTrip() {
+    focusCardAfterTrip.current = false
     trip.start()
     setFollowing(true)
     setMapOnly(false)
@@ -68,7 +72,13 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
     requestAnimationFrame(() => document.getElementById('viaje')?.focus())
   }
   function finishTrip() {
+    focusCardAfterTrip.current = true
     trip.finish()
+  }
+  function tripBarExited() {
+    tripBar.done()
+    if (!focusCardAfterTrip.current) return
+    focusCardAfterTrip.current = false
     requestAnimationFrame(() => document.querySelector<HTMLElement>('#alternativas [aria-pressed=true]')?.focus())
   }
 
@@ -219,7 +229,7 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
             <p className={styles.selectionNote}>{t.app.selectionNote}</p>
             {(route || state.status === 'needs_review') && <button type="button" className={styles.mobileAction} onClick={() => setRouteDetailsOpen(true)}>{t.app.routeDetails}</button>}
           </section>
-          {mode === 'plan' && !trip.active && <div className={styles.searchPanel}>
+          {mode === 'plan' && <div className={styles.searchPanel}>
             {summary ? (
               <section className={styles.summary} aria-label={t.app.currentSearch}>
                 <div className={styles.summaryHeader}>
@@ -248,10 +258,11 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
               stopPicking()
             }} location={live} follow={trip.active ? { active: following, onChange: setFollowing } : null} />
           </div>
-          {mode === 'plan' && trip.active && alternative && trip.progress && <div className={styles.tripPanel}>
-            <TripBar journey={alternative} progress={trip.progress} location={live} onFinish={finishTrip} />
+          {tripBar.shown && <div className={styles.tripPanel}>
+            <TripBar journey={tripBar.shown.journey} progress={tripBar.shown.progress} location={live} onFinish={finishTrip}
+              closing={tripBar.closing} onExited={tripBarExited} />
           </div>}
-          {mode === 'plan' && !trip.active && <div className={styles.results} id="alternativas" tabIndex={-1}>
+          {mode === 'plan' && !tripBar.shown && <div className={styles.results} id="alternativas" tabIndex={-1}>
             {summary && <div className={styles.sheetActions}>
               <button type="button" className={styles.mobileAction} onClick={editSearch}>{t.app.editSearch}</button>
               <button type="button" className={styles.mobileAction} onClick={() => setMapOnly(true)}>{t.app.viewMap}</button>
