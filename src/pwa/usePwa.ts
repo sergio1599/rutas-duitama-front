@@ -105,8 +105,18 @@ export function usePwa(
     const cleanups: (() => void)[] = []
     const markAvailable = () => setUpdate(state => state === 'none' ? 'available' : state)
     // A worker installed while another controls the page is an update; the first install is not.
-    const watch = (worker: ServiceWorker) => {
-      const onState = () => { if (worker.state === 'installed' && container.controller) markAvailable() }
+    // A waiting worker turns redundant when a newer build replaces it or the browser drops it:
+    // offer the newer one, or clear the notice so its button does not stay stuck.
+    // A worker that reached activation retires as redundant during every later update: ignore it.
+    const watch = (worker: ServiceWorker, found: ServiceWorkerRegistration) => {
+      let activated = false
+      const onState = () => {
+        if (worker.state === 'installed' && container.controller) markAvailable()
+        if (worker.state === 'activating' || worker.state === 'activated') activated = true
+        if (worker.state !== 'redundant' || activated) return
+        requested.current = false
+        setUpdate(found.waiting && container.controller ? 'available' : 'none')
+      }
       worker.addEventListener('statechange', onState)
       cleanups.push(() => worker.removeEventListener('statechange', onState))
     }
@@ -120,9 +130,10 @@ export function usePwa(
     void registration.then(found => {
       if (!active || !found) return
       current.current = found
+      if (found.waiting) watch(found.waiting, found)
       if (found.waiting && container.controller) markAvailable()
-      if (found.installing) watch(found.installing)
-      const onUpdateFound = () => { if (found.installing) watch(found.installing) }
+      if (found.installing) watch(found.installing, found)
+      const onUpdateFound = () => { if (found.installing) watch(found.installing, found) }
       found.addEventListener('updatefound', onUpdateFound)
       cleanups.push(() => found.removeEventListener('updatefound', onUpdateFound))
     })

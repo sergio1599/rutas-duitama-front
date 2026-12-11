@@ -246,4 +246,76 @@ describe('updates', () => {
     expect(worker.posted).toHaveLength(2)
     expect(result.current.update).toBe('updating')
   })
+
+  it('clears the notice when the waiting worker becomes redundant with nothing newer behind it', async () => {
+    const registration = new FakeRegistration()
+    const worker = new FakeWorker()
+    worker.state = 'installed'
+    registration.waiting = worker
+    const reload = vi.fn()
+    // One promise for every render, as main.tsx passes it.
+    const found = Promise.resolve(registration as unknown as ServiceWorkerRegistration)
+    const { result } = renderHook(() => usePwa(found, reload))
+    await waitFor(() => expect(result.current.update).toBe('available'))
+    act(() => { result.current.applyUpdate() })
+    expect(result.current.update).toBe('updating')
+    act(() => {
+      registration.waiting = null
+      worker.become('redundant')
+    })
+    expect(result.current.update).toBe('none')
+    act(() => { container.dispatchEvent(new Event('controllerchange')) })
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('offers the newer worker when it replaces the one waiting', async () => {
+    const registration = new FakeRegistration()
+    const worker = new FakeWorker()
+    worker.state = 'installed'
+    registration.waiting = worker
+    const found = Promise.resolve(registration as unknown as ServiceWorkerRegistration)
+    const { result } = renderHook(() => usePwa(found))
+    await waitFor(() => expect(result.current.update).toBe('available'))
+    act(() => { result.current.applyUpdate() })
+    const newer = new FakeWorker()
+    newer.state = 'installed'
+    act(() => {
+      registration.waiting = newer
+      worker.become('redundant')
+    })
+    expect(result.current.update).toBe('available')
+    act(() => { result.current.applyUpdate() })
+    expect(newer.posted).toHaveLength(1)
+  })
+
+  it('still reloads when the worker that controlled the page retires during the update', async () => {
+    const registration = new FakeRegistration()
+    const reload = vi.fn()
+    const found = Promise.resolve(registration as unknown as ServiceWorkerRegistration)
+    const first = new FakeWorker()
+    registration.installing = first
+    const { result } = renderHook(() => usePwa(found, reload))
+    await act(async () => {})
+    act(() => {
+      registration.installing = null
+      first.become('activated')
+    })
+    const next = new FakeWorker()
+    act(() => {
+      registration.installing = next
+      registration.dispatchEvent(new Event('updatefound'))
+      registration.installing = null
+      registration.waiting = next
+      next.become('installed')
+    })
+    expect(result.current.update).toBe('available')
+    act(() => { result.current.applyUpdate() })
+    act(() => {
+      registration.waiting = null
+      next.become('activating')
+      first.become('redundant')
+      container.dispatchEvent(new Event('controllerchange'))
+    })
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
 })
