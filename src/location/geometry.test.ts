@@ -25,6 +25,15 @@ describe('route geometry', () => {
     expect(projectOnLine(loop, p, 1200)!.alongM).toBeGreaterThan(2000)
   })
 
+  it('clamps a fix outside the window to the window edge', () => {
+    const north: LonLat[] = [[-73.03, 5.82], [-73.03, 5.83]]
+    const ahead = projectOnLine(north, { lat: 5.82 + 700 / 111195, lon: -73.03 }, 0, 400)!
+    expect(ahead.alongM).toBeCloseTo(400, 3)
+    expect(ahead.offsetM).toBeCloseTo(300, -1)
+    const behind = projectOnLine(north, { lat: 5.82 + 100 / 111195, lon: -73.03 }, 300, 800)!
+    expect(behind.alongM).toBeCloseTo(300, 6)
+  })
+
   it('handles a zero-length line', () => {
     const z: LonLat[] = [[-73.03, 5.82], [-73.03, 5.82]]
     expect(lineLengthM(z)).toBe(0)
