@@ -180,6 +180,30 @@ test.describe('with location permission', () => {
     expect(Math.max(...scrolls)).toBe(0)
   })
 
+  test('trip_bar_slide_leaves_nothing_to_scroll_around_it', async ({ page }, info) => {
+    test.skip(info.project.name !== 'mobile', 'The bar is a bottom sheet only on phones')
+    await page.setViewportSize({ width: 440, height: 956 }) // iPhone Pro Max
+    await plan(page)
+    await page.getByRole('button', { name: 'Iniciar viaje' }).first().click()
+    // While the bar slides in it hangs below its panel. If that overhang becomes scrollable space,
+    // Safari keeps it after the slide and a swipe moves the bar out of view.
+    const overhang = await page.evaluate(() => new Promise<string[]>(resolve => {
+      const bar = document.getElementById('viaje')!
+      const seen: string[] = []
+      let frames = 0
+      const sample = () => {
+        for (let el = bar.parentElement; el; el = el.parentElement) {
+          const { overflowY } = getComputedStyle(el)
+          if ((overflowY === 'auto' || overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 1)
+            seen.push(`${el.className} ${el.scrollHeight}>${el.clientHeight}`)
+        }
+        if (++frames < 20) requestAnimationFrame(sample); else resolve(seen)
+      }
+      sample()
+    }))
+    expect(overhang).toEqual([])
+  })
+
   test('no_location_requests_leave_the_device', async ({ page, context }) => {
     await plan(page)
     const before = apiRequests.length

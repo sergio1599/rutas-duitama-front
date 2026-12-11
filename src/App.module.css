@@ -475,9 +475,18 @@
   }
   .details > .mobileAction { margin: .75rem; }
   /* Trip view: map above, trip bar below; the header keeps brand, language and theme. */
-  .tripPanel { grid-row: 2; width: 100%; max-height: 54dvh; overflow: auto; overscroll-behavior: contain; }
+  /* The bar scrolls itself and the panel only clips it: the bar hangs below the panel while it
+     slides in, and in a scrolling panel Safari kept that overhang as space a swipe could scroll to. */
+  .tripPanel { grid-row: 2; width: 100%; overflow: clip; }
   /* Two classes, so the sheet look wins over the bar's own (TripBar.module.css loads later). */
-  .tripPanel > .tripSheet { border-width: 1px 0 0; border-radius: 1.125rem 1.125rem 0 0; box-shadow: none; }
+  .tripPanel > .tripSheet {
+    max-height: 54dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border-width: 1px 0 0;
+    border-radius: 1.125rem 1.125rem 0 0;
+    box-shadow: none;
+  }
   /* Desktop keeps the search summary beside the trip; on a phone the bar takes its place. */
   .layout[data-trip=true] .searchPanel { display: none; }
   .headerContent[data-trip=true] { grid-template-columns: auto minmax(0, 1fr) auto; }
