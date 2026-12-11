@@ -1,5 +1,5 @@
 import { Button, Theme } from '@radix-ui/themes'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 import { RouteAutocomplete } from './components/RouteAutocomplete'
 import { RouteDetails } from './components/RouteDetails'
@@ -18,6 +18,9 @@ import { optionJourney } from './planner/types'
 import type { Endpoint } from './planner/types'
 import { PwaInstallButton, PwaStatus } from './pwa/PwaControls'
 import { usePwa } from './pwa/usePwa'
+import { TripBar } from './location/TripBar'
+import { useLiveLocation } from './location/useLiveLocation'
+import { useTrip } from './location/useTrip'
 
 const themeIcons = {
   light: {
@@ -48,6 +51,26 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
   const selected = planner.state.status === 'ready' ? planner.state.result.alternatives.find(item => optionJourney(item).id === planner.state.selectedId) : undefined
   const alternative = selected ? optionJourney(selected) : null
   const summary = alternative && editingRequest !== planner.state.requestId
+  // High accuracy follows the trip one render later: the trip needs the location and the location
+  // the trip, so the flag lives in its own state.
+  const [tracking, setTracking] = useState(false)
+  const live = useLiveLocation({ highAccuracy: tracking })
+  const trip = useTrip(alternative, live.fix)
+  useEffect(() => setTracking(trip.active), [trip.active])
+  const [following, setFollowing] = useState(true)
+
+  function startTrip() {
+    trip.start()
+    setFollowing(true)
+    setMapOnly(false)
+    setPicking(null)
+    setMenuOpen(false)
+    requestAnimationFrame(() => document.getElementById('viaje')?.focus())
+  }
+  function finishTrip() {
+    trip.finish()
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('#alternativas [aria-pressed=true]')?.focus())
+  }
 
   function openPlanner() {
     setMenuOpen(false)
@@ -56,6 +79,7 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
   }
 
   function editSearch() {
+    trip.finish()
     setMapOnly(false)
     setEditingRequest(planner.state.requestId)
     requestAnimationFrame(() => document.getElementById('planner-origin')?.focus())
@@ -83,7 +107,7 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
     <Theme className={styles.app} appearance={theme.appearance} accentColor="blue" grayColor="slate" radius="medium">
       <a className={styles.skipLink} href="#contenido">{t.app.skipLink}</a>
       <header className={styles.header}>
-        <div className={styles.headerContent} data-menu-open={menuOpen} onKeyDown={event => {
+        <div className={styles.headerContent} data-menu-open={menuOpen} data-trip={trip.active} onKeyDown={event => {
           if (event.key === 'Escape' && menuOpen) {
             setMenuOpen(false)
             menuButton.current?.focus()
@@ -104,7 +128,7 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
             <span className={styles.brandMark} aria-hidden="true" />
             Rutas Duitama
           </a>
-          <span className={styles.currentView}>{mode === 'plan' ? t.app.plan : t.app.explore}</span>
+          <span className={styles.currentView}>{trip.active ? t.trip.inProgress : mode === 'plan' ? t.app.plan : t.app.explore}</span>
           <div id="menu-movil" className={styles.headerMenu}>
           <nav className={styles.modes} aria-label={t.app.modes}>
             <button type="button" aria-pressed={mode === 'plan'} onClick={() => {
@@ -120,6 +144,7 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
             <button type="button" aria-pressed={mode === 'explore'} onClick={() => {
               setMenuOpen(false)
               if (menuOpen) menuButton.current?.focus()
+              trip.finish()
               planner.cancel()
               setPicking(null)
               setMapOnly(false)
@@ -146,7 +171,7 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
             </button>
           </div>
         </div>
-        <PwaStatus pwa={pwa} />
+        <PwaStatus pwa={pwa} deferUpdate={trip.active} />
       </header>
       <main className={styles.main} id="contenido" tabIndex={-1}>
         <div className={styles.intro}>
@@ -161,7 +186,7 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
             {t.app.notice}
           </p>
         </div>
-        <div className={styles.layout} data-mode={mode} data-map-only={mapOnly || !!picking} data-show-results={!!summary} data-route-details={routeDetailsOpen} data-planner-status={planner.state.status}>
+        <div className={styles.layout} data-mode={mode} data-map-only={mapOnly || !!picking} data-show-results={!!summary} data-route-details={routeDetailsOpen} data-planner-status={planner.state.status} data-trip={trip.active}>
           <section className={styles.selection} aria-labelledby="selection-heading" hidden={mode!=='explore'}>
             <h2 id="selection-heading">{t.app.selectionHeading}</h2>
             {catalog && entry && <div className={styles.controls}>
@@ -194,7 +219,7 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
             <p className={styles.selectionNote}>{t.app.selectionNote}</p>
             {(route || state.status === 'needs_review') && <button type="button" className={styles.mobileAction} onClick={() => setRouteDetailsOpen(true)}>{t.app.routeDetails}</button>}
           </section>
-          {mode === 'plan' && <div className={styles.searchPanel}>
+          {mode === 'plan' && !trip.active && <div className={styles.searchPanel}>
             {summary ? (
               <section className={styles.summary} aria-label={t.app.currentSearch}>
                 <div className={styles.summaryHeader}>
@@ -221,14 +246,18 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
               if (!picking) return
               planner.choose(picking, { id: `map-${picking}`, label: t.app.mapPoint, point })
               stopPicking()
-            }} />
+            }} location={live} follow={trip.active ? { active: following, onChange: setFollowing } : null} />
           </div>
-          {mode === 'plan' && <div className={styles.results} id="alternativas" tabIndex={-1}>
+          {mode === 'plan' && trip.active && alternative && trip.progress && <div className={styles.tripPanel}>
+            <TripBar journey={alternative} progress={trip.progress} location={live} onFinish={finishTrip} />
+          </div>}
+          {mode === 'plan' && !trip.active && <div className={styles.results} id="alternativas" tabIndex={-1}>
             {summary && <div className={styles.sheetActions}>
               <button type="button" className={styles.mobileAction} onClick={editSearch}>{t.app.editSearch}</button>
               <button type="button" className={styles.mobileAction} onClick={() => setMapOnly(true)}>{t.app.viewMap}</button>
+              <button type="button" className={`${styles.mobileAction} ${styles.startAction}`} onClick={startTrip}>{t.trip.start}</button>
             </div>}
-            <JourneyResults planner={planner} />
+            <JourneyResults planner={planner} onStartTrip={startTrip} />
           </div>}
           {mode === 'explore' && entry && (route || state.status === 'needs_review') && (
             <div className={styles.details}>
@@ -236,7 +265,7 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
               <RouteDetails entry={entry} route={route} />
             </div>
           )}
-          {(picking || mapOnly) && <button type="button" className={`${styles.mobileAction} ${styles.returnToPanel}`} onClick={() => {
+          {(picking || mapOnly) && !trip.active && <button type="button" className={`${styles.mobileAction} ${styles.returnToPanel}`} onClick={() => {
             if (picking) stopPicking()
             setMapOnly(false)
           }}>{picking ? t.app.cancelMapPick : t.app.viewAlternatives}</button>}

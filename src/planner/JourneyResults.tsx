@@ -20,11 +20,12 @@ function SectionDetails({ section, t }: { section: BusSection; t: Messages }) {
   </div>
 }
 
-function JourneyCard({ option, selected, expanded, onToggle }: {
+function JourneyCard({ option, selected, expanded, onToggle, onStartTrip }: {
   option: JourneyOption
   selected: boolean
   expanded: boolean
   onToggle: () => void
+  onStartTrip?: () => void
 }) {
   const { t, lang } = useI18n()
   const distance = (meters: number) => formatDistance(meters, lang)
@@ -69,11 +70,12 @@ function JourneyCard({ option, selected, expanded, onToggle }: {
         {sections.map(section => <SectionDetails key={section.pattern_id} section={section} t={t} />)}
         <p>{t.results.walkNote}</p>
       </details>
+      {selected && onStartTrip && <button type="button" className={styles.startTrip} onClick={onStartTrip}>{t.trip.start}</button>}
     </div>}
   </li>
 }
 
-export function JourneyResults({ planner }: { planner: Planner }) {
+export function JourneyResults({ planner, onStartTrip }: { planner: Planner; onStartTrip?: () => void }) {
   const { state } = planner
   const { t } = useI18n()
   const groupId = useId()
@@ -124,7 +126,7 @@ export function JourneyResults({ planner }: { planner: Planner }) {
         <ul className={styles.alternatives} role="list" aria-labelledby={`${groupId}-${group.kind}`}>
           {group.options.map(option => {
             const id = optionJourney(option).id
-            return <JourneyCard key={id} option={option} selected={selectedId === id}
+            return <JourneyCard key={id} option={option} selected={selectedId === id} onStartTrip={onStartTrip}
               expanded={expandedId === id} onToggle={() => {
                 planner.select(id)
                 setDisclosure({ requestId: state.requestId, id: expandedId === id ? null : id })
