@@ -69,7 +69,9 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
     setMapOnly(false)
     setPicking(null)
     setMenuOpen(false)
-    requestAnimationFrame(() => document.getElementById('viaje')?.focus())
+    // preventScroll: the bar is still sliding in, so a scroll-into-view would move its panel and
+    // Safari keeps that offset after the slide, leaving the bar out of view.
+    requestAnimationFrame(() => document.getElementById('viaje')?.focus({ preventScroll: true }))
   }
   function finishTrip() {
     focusCardAfterTrip.current = true
