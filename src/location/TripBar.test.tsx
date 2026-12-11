@@ -35,6 +35,16 @@ const transfer = { kind: 'transfer', id: 'transfer', first: section('12', 1), se
   leg('walk', [200, 1200], [300, 1200]),
 ] } as unknown as TransferAlternative
 
+// 0 m walks after each bus, as in the contract examples, and a 27 m bus leg.
+const zeroFinalWalk = { ...direct, legs: [direct.legs[0], direct.legs[1], leg('walk', [100, 600], [100, 600])] } as unknown as Alternative
+const zeroTransferWalk = { ...transfer, legs: [
+  transfer.legs[0], transfer.legs[1],
+  leg('walk', [100, 600], [100, 600]),
+  leg('bus', [100, 600], [700, 600]),
+  leg('walk', [700, 600], [800, 600]),
+] } as unknown as TransferAlternative
+const shortBus = { ...direct, legs: [direct.legs[0], leg('bus', [100, 0], [100, 27]), leg('walk', [100, 27], [200, 27])] } as unknown as Alternative
+
 let clock = 0
 const fix = (x: number, y: number, extra: Partial<Fix> = {}): Fix => ({ ...at(x, y), accuracy: 10, timestamp: (clock += 1000), ...extra })
 const run = (journey: Alternative | TransferAlternative, ...fixes: Fix[]) =>
@@ -81,6 +91,43 @@ describe('tripCopy', () => {
 
     const atOne = run(transfer, fix(100, 0), fix(100, 300), fix(100, 590))
     expect(copy(atOne, transfer).headline).toBe('Bájate aquí (1)')
+  })
+
+  it('asks to get off bus 1 before waiting for bus 2 across a 0 m transfer walk', () => {
+    const riding = run(zeroTransferWalk, fix(100, 0), fix(100, 300))
+    const nearOne = advanceProgress(riding, zeroTransferWalk, fix(100, 580))
+    const atOne = advanceProgress(nearOne, zeroTransferWalk, fix(100, 600))
+    const steps = [riding, nearOne, atOne].map(p => copy(p, zeroTransferWalk))
+    expect(steps.map(c => c.headline)).toEqual(['Faltan ~300 m', 'Bájate aquí (1)', 'Faltan ~600 m'])
+    expect(steps.map(c => c.stage)).toEqual(['En la buseta · Ruta 12, sentido 1', 'En la buseta · Ruta 12, sentido 1', 'Espera la buseta 7 en 2'])
+    expect(steps.map(c => c.section.route_code)).toEqual(['12', '12', '7'])
+    expect(steps[1].detail).toBe('para bajarte en 1 (punto sugerido)')
+  })
+
+  it('asks to get off at B before arriving across a 0 m final walk', () => {
+    const prepare = run(zeroFinalWalk, fix(100, 0), fix(100, 300), fix(100, 500))
+    const nearB = advanceProgress(prepare, zeroFinalWalk, fix(100, 580))
+    const atB = advanceProgress(nearB, zeroFinalWalk, fix(100, 600))
+    expect([prepare, nearB, atB].map(p => copy(p, zeroFinalWalk).headline)).toEqual(['Prepárate: B a ~100 m', 'Bájate aquí (B)', 'Llegaste a tu destino'])
+    expect(copy(nearB, zeroFinalWalk).stage).toBe('En la buseta · Ruta 12, sentido 1')
+  })
+
+  it('waits at A for a 27 m bus leg, then asks to get off', () => {
+    const atA = run(shortBus, fix(0, 0), fix(100, 0))
+    expect(copy(atA, shortBus).stage).toBe('Espera la buseta 12 en A')
+    const aboard = advanceProgress(atA, shortBus, fix(100, 15))
+    expect(copy(aboard, shortBus)).toMatchObject({ stage: 'En la buseta · Ruta 12, sentido 1', headline: 'Bájate aquí (B)' })
+  })
+
+  it('keeps saying wait at A on a weak or off-route reading before boarding', () => {
+    const waiting = run(direct, fix(0, 0), fix(100, 0))
+    const weak = advanceProgress(waiting, direct, fix(100, 10, { accuracy: 300 }))
+    const off = advanceProgress(waiting, direct, fix(300, 0))
+    expect(weak.status).toBe('weak_signal')
+    expect(off.status).toBe('off_route')
+    for (const p of [weak, off]) expect(copy(p).stage).toBe('Espera la buseta 12 en A')
+    const riding = run(direct, fix(100, 0), fix(100, 300))
+    expect(copy(advanceProgress(riding, direct, fix(100, 320, { accuracy: 300 }))).stage).toBe('En la buseta · Ruta 12, sentido 1')
   })
 
   it('shows arrived, weak signal, off route and need-location states', () => {

@@ -4,12 +4,12 @@ import { operatorFamily } from '../data/routeOperators'
 import { formatDistance, useI18n } from '../i18n'
 import type { Lang, Messages } from '../i18n'
 import type { Alternative, BusSection, TransferAlternative } from '../planner/types'
-import { legTarget, roundDistance, thresholds, type TripProgress } from './progress'
+import { boardingM, gettingOff, legTarget, roundDistance, thresholds, type TripProgress } from './progress'
 import type { LiveLocation, LocationStatus } from './useLiveLocation'
 import styles from './TripBar.module.css'
 
 type Journey = Alternative | TransferAlternative
-export type TripCopy = { stage: string; headline: string; detail: string; announce: string }
+export type TripCopy = { stage: string; headline: string; detail: string; announce: string; section: BusSection }
 
 const noLocation: readonly LocationStatus[] = ['denied', 'error', 'unavailable']
 // Longest exit (--motion-fast, 160 ms) plus slack, for when no transitionend arrives (reduced motion, hidden tab).
@@ -21,17 +21,32 @@ function sectionAt(journey: Journey, legIndex: number): BusSection {
   return journey
 }
 
-/** Words for the trip bar. `announce` only changes with the stage, the status or the 150 m / 30 m crossings. */
+/**
+ * Words for the trip bar, and the bus they are about. `announce` only changes with the stage, the status
+ * or the 150 m / 30 m crossings.
+ */
 export function tripCopy(journey: Journey, progress: TripProgress, t: Messages, lang: Lang): TripCopy {
   const { legIndex, status } = progress
   const distance = (m: number) => formatDistance(roundDistance(m), lang)
+
+  // The engine leaves a bus leg 30 m before its end (and runs through a 0 m walk after it), so «Bájate aquí»
+  // follows the bus the rider just left, whatever leg comes next, until they reach its end.
+  const alighting = status === 'tracking' || status === 'waiting' ? gettingOff(progress) : null
+  if (alighting) {
+    const section = sectionAt(journey, alighting.legIndex)
+    const stage = t.trip.onBus(section.route_code, section.direction)
+    const alight = legTarget(journey, alighting.legIndex).label
+    const headline = t.trip.getOff(alight)
+    return { stage, headline, detail: t.trip.toAlight(alight), announce: `${stage}. ${headline}`, section }
+  }
+
   const leg = journey.legs[legIndex]
   const target = legTarget(journey, legIndex)
   const label = target.label === 'destination' ? t.trip.toDestination : target.label
   const section = sectionAt(journey, legIndex)
-
+  // By position, not status: a weak or off-route reading while waiting is still waiting.
   const stage = leg.kind === 'bus'
-    ? status === 'waiting'
+    ? progress.alongM < boardingM(progress.legLengthM)
       ? t.trip.waitAt(section.route_code, legTarget(journey, legIndex - 1).label)
       : t.trip.onBus(section.route_code, section.direction)
     : target.kind === 'destination' ? t.trip.walkToDestination : t.trip.walkTo(label)
@@ -40,22 +55,14 @@ export function tripCopy(journey: Journey, progress: TripProgress, t: Messages, 
     : t.trip.toDestination
   const remaining = `${t.trip.remaining(distance(progress.remainingM))} ${toTarget}`
 
-  if (status === 'arrived') return { stage, headline: t.trip.arrived, detail: '', announce: t.trip.arrived }
-  if (status === 'no_location') return { stage, headline: t.trip.weakSignal, detail: toTarget, announce: stage }
+  if (status === 'arrived') return { stage, headline: t.trip.arrived, detail: '', announce: t.trip.arrived, section }
+  if (status === 'no_location') return { stage, headline: t.trip.weakSignal, detail: toTarget, announce: stage, section }
   if (status === 'weak_signal') {
-    return { stage, headline: t.trip.weakSignal, detail: progress.located ? remaining : toTarget, announce: `${stage}. ${t.trip.weakSignal}` }
+    return { stage, headline: t.trip.weakSignal, detail: progress.located ? remaining : toTarget, announce: `${stage}. ${t.trip.weakSignal}`, section }
   }
   if (status === 'off_route') {
     const detail = progress.straightM === null ? toTarget : t.trip.straight(label, distance(progress.straightM))
-    return { stage, headline: t.trip.offRoute, detail, announce: `${stage}. ${t.trip.offRoute}` }
-  }
-  // The engine leaves a bus leg once B (or 1) is under 30 m away, so "get off" belongs to the first
-  // metres of the walk that follows it.
-  const previous = journey.legs[legIndex - 1]
-  if (leg.kind === 'walk' && previous?.kind === 'bus' && status === 'tracking' && progress.alongM < thresholds.arriveM) {
-    const alight = legTarget(journey, legIndex - 1).label
-    const headline = t.trip.getOff(alight)
-    return { stage, headline, detail: t.trip.toAlight(alight), announce: `${stage}. ${headline}` }
+    return { stage, headline: t.trip.offRoute, detail, announce: `${stage}. ${t.trip.offRoute}`, section }
   }
   if (leg.kind === 'bus' && status === 'tracking' && progress.remainingM <= thresholds.prepareM) {
     return {
@@ -64,9 +71,10 @@ export function tripCopy(journey: Journey, progress: TripProgress, t: Messages, 
       detail: toTarget,
       // The crossing itself is announced, not every reading inside the band.
       announce: `${stage}. ${t.trip.prepare(label, formatDistance(thresholds.prepareM, lang))}`,
+      section,
     }
   }
-  return { stage, headline: t.trip.remaining(distance(progress.remainingM)), detail: toTarget, announce: stage }
+  return { stage, headline: t.trip.remaining(distance(progress.remainingM)), detail: toTarget, announce: stage, section }
 }
 
 export function TripBar({ journey, progress, location, onFinish, closing = false, onExited }: {
@@ -87,7 +95,7 @@ export function TripBar({ journey, progress, location, onFinish, closing = false
     return () => clearTimeout(timer)
   }, [closing])
   const copy = tripCopy(journey, progress, t, lang)
-  const section = sectionAt(journey, progress.legIndex)
+  const { section } = copy
   const needsLocation = !location.fix && noLocation.includes(location.status)
   const legShare = progress.status === 'arrived' ? 1
     : progress.legLengthM > 0 ? Math.min(1, progress.alongM / progress.legLengthM) : 0

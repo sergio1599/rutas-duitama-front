@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import options from '../../docs/contracts/direct-planner-v1/options-examples.json'
 import type { Alternative, Leg, TransferAlternative } from '../planner/types'
-import { advanceProgress, legTarget, roundDistance, startProgress, thresholds, type Fix, type TripProgress } from './progress'
+import { advanceProgress, boardingM, gettingOff, legTarget, roundDistance, startProgress, thresholds, type Fix, type TripProgress } from './progress'
 
 // Local plane around Duitama: x metres east, y metres north of the base point.
 const BASE = { lat: 5.82, lon: -73.03 }
@@ -36,6 +37,25 @@ const transfer = { kind: 'transfer', legs: [
   makeLeg('bus', [200, 600], [200, 1200]),
   makeLeg('walk', [200, 1200], [300, 1200]),
 ] } as unknown as TransferAlternative
+
+// Contract-like shapes: 0 m walks after a bus, and a 27 m bus leg.
+const zeroFinalWalk = { legs: [
+  makeLeg('walk', [0, 0], [100, 0]),
+  makeLeg('bus', [100, 0], [100, 600]),
+  makeLeg('walk', [100, 600], [100, 600]),
+] } as unknown as Alternative
+const zeroTransferWalk = { kind: 'transfer', legs: [
+  makeLeg('walk', [0, 0], [100, 0]),
+  makeLeg('bus', [100, 0], [100, 600]),
+  makeLeg('walk', [100, 600], [100, 600]),
+  makeLeg('bus', [100, 600], [700, 600]),
+  makeLeg('walk', [700, 600], [800, 600]),
+] } as unknown as TransferAlternative
+const shortBus = { legs: [
+  makeLeg('walk', [0, 0], [100, 0]),
+  makeLeg('bus', [100, 0], [100, 27]),
+  makeLeg('walk', [100, 27], [200, 27]),
+] } as unknown as Alternative
 
 let clock = 0
 const fix = (x: number, y: number, extra: Partial<Fix> = {}): Fix => ({ ...at(x, y), accuracy: 10, timestamp: (clock += 1000), ...extra })
@@ -200,6 +220,75 @@ describe('trip progress', () => {
     const end = run(journey, fix(0, 0), fix(0, 300), fix(0, 600))
     expect(numbers(end).some(Number.isNaN)).toBe(false)
     expect(end).toMatchObject({ legIndex: 2, status: 'arrived' })
+  })
+
+  it('keeps a 0 m transfer walk from jumping onto the second bus before the rider gets off', () => {
+    const before = run(zeroTransferWalk, fix(100, 0), fix(100, 300), fix(100, 580))
+    // The engine moves on to wait for bus 2, but records that the rider must still get off at 1.
+    expect(before).toMatchObject({ legIndex: 3, status: 'waiting', alighted: { legIndex: 1 } })
+    expect(before.alighted!.distanceM).toBeCloseTo(20, 0)
+    expect(gettingOff(before)).not.toBeNull()
+    const atOne = advanceProgress(before, zeroTransferWalk, fix(100, 600))
+    expect(atOne).toMatchObject({ legIndex: 3, status: 'waiting', alighted: null })
+    expect(gettingOff(atOne)).toBeNull()
+    const onBusTwo = advanceProgress(atOne, zeroTransferWalk, fix(300, 600))
+    expect(onBusTwo).toMatchObject({ legIndex: 3, status: 'tracking', alighted: null })
+  })
+
+  it('does not arrive on a 0 m final walk until the rider reaches B', () => {
+    const before = run(zeroFinalWalk, fix(100, 0), fix(100, 300), fix(100, 580))
+    expect(before).toMatchObject({ legIndex: 2, status: 'tracking', alighted: { legIndex: 1 } })
+    expect(gettingOff(before)).not.toBeNull()
+    const closer = advanceProgress(before, zeroFinalWalk, fix(100, 590))
+    expect(closer).toMatchObject({ legIndex: 2, status: 'tracking' })
+    expect(closer.alighted!.remainingM).toBeCloseTo(10, 0)
+    // Jitter back does not undo the approach.
+    expect(advanceProgress(closer, zeroFinalWalk, fix(100, 585)).alighted!.remainingM).toBe(closer.alighted!.remainingM)
+    const atB = advanceProgress(closer, zeroFinalWalk, fix(100, 600))
+    expect(atB).toMatchObject({ legIndex: 2, status: 'arrived', alighted: null })
+    // Still on the bus 31 m before B: neither arrived nor getting off.
+    const early = run(zeroFinalWalk, fix(100, 0), fix(100, 300), fix(100, 569))
+    expect(early).toMatchObject({ legIndex: 1, status: 'tracking', alighted: null })
+  })
+
+  it('waits at A for a bus leg shorter than 30 m instead of skipping it', () => {
+    const atA = run(shortBus, fix(0, 0), fix(100, 0))
+    expect(atA).toMatchObject({ legIndex: 1, status: 'waiting', alighted: null })
+    const started = advanceProgress(atA, shortBus, fix(100, 8))
+    expect(started).toMatchObject({ legIndex: 1, status: 'waiting' })
+    // Past half the leg the rider is on board, and already within 30 m of B: get off.
+    const half = advanceProgress(started, shortBus, fix(100, 15))
+    expect(half).toMatchObject({ legIndex: 2, status: 'tracking', alighted: { legIndex: 1 } })
+    expect(gettingOff(half)).not.toBeNull()
+    expect(boardingM(27)).toBe(13.5)
+    expect(boardingM(600)).toBe(thresholds.boardedM)
+  })
+
+  it('walks the contract transfer with a 27 m first bus and 0 m walks stage by stage', () => {
+    // Real planner output: walk 26 m to A, bus 27 m to 1, 0 m walk, bus 127 m to B, 0 m walk.
+    const journey = options.options_responses[0].alternatives[6] as unknown as TransferAlternative
+    expect(journey.legs.map(l => Math.round(l.distance_m))).toEqual([26, 27, 0, 127, 0])
+    const along = (leg: number, share: number) => {
+      const [[lon0, lat0], [lon1, lat1]] = journey.legs[leg].geometry.coordinates.slice(-2)
+      return { lat: lat0 + (lat1 - lat0) * share, lon: lon0 + (lon1 - lon0) * share, accuracy: 5, timestamp: (clock += 1000) }
+    }
+    const vertex = (leg: number, index: number) => {
+      const [lon, lat] = journey.legs[leg].geometry.coordinates.at(index)!
+      return { lat, lon, accuracy: 5, timestamp: (clock += 1000) }
+    }
+    const atA = run(journey, vertex(1, 0))
+    expect(atA).toMatchObject({ legIndex: 1, status: 'waiting', alighted: null })
+    // The middle vertex of the 27 m bus: on board, 1 a few metres ahead.
+    const nearOne = advanceProgress(atA, journey, vertex(1, 1))
+    expect(nearOne).toMatchObject({ legIndex: 3, status: 'waiting', alighted: { legIndex: 1 } })
+    expect(gettingOff(nearOne)).not.toBeNull()
+    const atOne = advanceProgress(nearOne, journey, vertex(1, -1))
+    expect(atOne).toMatchObject({ legIndex: 3, status: 'waiting', alighted: null })
+    const busTwo = advanceProgress(atOne, journey, along(3, .6))
+    expect(busTwo).toMatchObject({ legIndex: 3, status: 'tracking' })
+    const nearB = advanceProgress(busTwo, journey, along(3, 1 - 20 / 126.55))
+    expect(nearB).toMatchObject({ legIndex: 4, status: 'tracking', alighted: { legIndex: 3 } })
+    expect(advanceProgress(nearB, journey, vertex(3, -1))).toMatchObject({ legIndex: 4, status: 'arrived', alighted: null })
   })
 
   it('rounds distances', () => {

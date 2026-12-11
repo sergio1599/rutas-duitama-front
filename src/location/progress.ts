@@ -11,11 +11,18 @@ export const thresholds = {
   boardedM: 60,
   backtrackM: 50,
   windowM: 400,
+  /** Floating-point slack: this close to the end of a bus leg, the rider has reached the stop. */
+  reachedM: 1,
   staleFixMs: 60_000,
 } as const
 
 export type Fix = { lat: number; lon: number; accuracy: number; timestamp: number }
 export type TripStatus = 'no_location' | 'tracking' | 'waiting' | 'off_route' | 'weak_signal' | 'arrived'
+/**
+ * The bus leg the rider just left (the engine moves on 30 m before its end), until they reach its end.
+ * `remainingM` is what is left along that bus leg; `distanceM` the straight distance to its end.
+ */
+export type Alighting = { legIndex: number; remainingM: number; distanceM: number }
 export type TripProgress = {
   legIndex: number
   alongM: number
@@ -26,6 +33,7 @@ export type TripProgress = {
   status: TripStatus
   lastFixAt: number | null
   located: boolean
+  alighted: Alighting | null
 }
 
 type Journey = Alternative | TransferAlternative
@@ -47,6 +55,16 @@ const transferTargets: Target[] = [
 export function legTarget(journey: Journey, legIndex: number): Target {
   const targets = journey.legs.length === 5 ? transferTargets : directTargets
   return targets[Math.min(Math.max(legIndex, 0), targets.length - 1)]
+}
+
+/** Metres along a bus leg after which the rider counts as on board (half of a very short leg). */
+export function boardingM(legLengthM: number): number {
+  return Math.min(thresholds.boardedM, legLengthM / 2)
+}
+
+/** The bus leg the rider should get off now («Bájate aquí»): left by the engine, its end still under 30 m away. */
+export function gettingOff({ alighted }: Pick<TripProgress, 'alighted'>): Alighting | null {
+  return alighted && alighted.distanceM < thresholds.arriveM ? alighted : null
 }
 
 export function roundDistance(m: number): number {
@@ -79,7 +97,19 @@ export function startProgress(journey: Journey): TripProgress {
     status: 'no_location',
     lastFixAt: null,
     located: false,
+    alighted: null,
   }
+}
+
+// Follows the rider toward the end of the bus leg they left; null once they reach it.
+function followAlighting(prev: Alighting, journey: Journey, fix: Fix): Alighting | null {
+  const bus = journey.legs[prev.legIndex]
+  const lengthM = lineLengthM(lineOf(bus))
+  const hit = project(bus, fix, Math.max(0, lengthM - prev.remainingM - thresholds.backtrackM))
+  const remainingM = Math.min(prev.remainingM, Math.max(0, lengthM - hit.alongM))
+  if (remainingM < thresholds.reachedM) return null
+  const end = endOf(bus)
+  return { legIndex: prev.legIndex, remainingM, distanceM: end ? distanceM(fix, end) : 0 }
 }
 
 export function advanceProgress(prev: TripProgress, journey: Journey, fix: Fix): TripProgress {
@@ -115,9 +145,13 @@ export function advanceProgress(prev: TripProgress, journey: Journey, fix: Fix):
     offsetM = hit.offsetM
   }
   let legLengthM = lineLengthM(lineOf(legs[legIndex]))
+  let alighted = prev.alighted
 
   // 5. Advance (possibly over several legs) and re-evaluate the same fix.
   while (legIndex < last) {
+    const current = legs[legIndex]
+    // A bus leg is never left before boarding it, however short it is.
+    if (current.kind === 'bus' && alongM < boardingM(legLengthM)) break
     const remainingM = Math.max(0, legLengthM - alongM)
     // Only near the start of the next leg and clearly closer to it, so a walk
     // that passes by the bus line further along does not skip ahead.
@@ -126,6 +160,8 @@ export function advanceProgress(prev: TripProgress, journey: Journey, fix: Fix):
       && next.offsetM < thresholds.nextLegM
       && next.offsetM + thresholds.nextLegMarginM < offsetM
     if (remainingM >= thresholds.arriveM && !closerToNext) break
+    // Leaving a bus before its end: the rider still has to get off there.
+    if (current.kind === 'bus') alighted = { legIndex, remainingM, distanceM: 0 }
     legIndex += 1
     const hit = windowed(legs[legIndex], 0)
     alongM = hit.alongM
@@ -150,8 +186,10 @@ export function advanceProgress(prev: TripProgress, journey: Journey, fix: Fix):
   // 7–9.
   const leg = legs[legIndex]
   const remainingM = Math.max(0, legLengthM - alongM)
-  const base = { legIndex, alongM, legLengthM, remainingM, offsetM, straightM: null, lastFixAt: fix.timestamp, located: true }
-  if (leg.kind === 'bus' && alongM < thresholds.boardedM) return { ...base, status: 'waiting' }
-  if (legIndex === last && remainingM <= thresholds.arriveM) return { ...base, status: 'arrived' }
+  alighted = alighted && followAlighting(alighted, journey, fix)
+  const base = { legIndex, alongM, legLengthM, remainingM, offsetM, straightM: null, lastFixAt: fix.timestamp, located: true, alighted }
+  if (leg.kind === 'bus' && alongM < boardingM(legLengthM)) return { ...base, status: 'waiting' }
+  // With a short final walk the destination is near B: the rider gets off before arriving.
+  if (legIndex === last && remainingM <= thresholds.arriveM && !gettingOff(base)) return { ...base, status: 'arrived' }
   return { ...base, status: 'tracking' }
 }
