@@ -11,19 +11,25 @@ export type Follow = { active: boolean; onChange: (active: boolean) => void }
 
 const centerZoom = 16
 const followZoom = 17
-const retryable: readonly LocationStatus[] = ['denied', 'error', 'idle', 'unavailable']
+const retryable: readonly LocationStatus[] = ['denied', 'error', 'idle']
 
 export function LocationControl({ location, follow }: { location: LiveLocation; follow: Follow | null }) {
   const map = useMap()
   const { t } = useI18n()
   const { status, fix, retry } = location
-  const label = status === 'denied' && !fix ? t.location.denied
+  // Without geolocation there is nothing to retry: the label explains it and the button does nothing.
+  const unavailable = status === 'unavailable'
+  const label = unavailable ? t.location.unavailable
+    : status === 'denied' && !fix ? t.location.denied
+    : status === 'error' && !fix ? t.location.error
     : follow ? follow.active ? t.location.following : t.location.follow
-      : t.location.showMine
+    : t.location.showMine
   return <button className={`leaflet-control ${styles.recenter} ${styles.locate}`} type="button" aria-label={label} title={label}
-    data-follow={follow ? follow.active ? 'on' : 'off' : undefined}
+    aria-disabled={unavailable || undefined} aria-pressed={follow && !unavailable ? follow.active : undefined}
+    data-follow={follow && !unavailable ? follow.active ? 'on' : 'off' : undefined}
     onPointerDown={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()} onClick={event => {
       event.stopPropagation()
+      if (unavailable) return
       if (retryable.includes(status)) retry()
       if (follow) follow.onChange(!follow.active)
       else if (fix) map.setView([fix.lat, fix.lon], Math.max(map.getZoom(), centerZoom), { animate: canAnimateMap() })

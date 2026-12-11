@@ -96,6 +96,25 @@ it('location button retries when denied', () => {
   expect(retry).toHaveBeenCalledOnce()
 })
 
+it('location button explains an error and retries', () => {
+  render(<RouteViewport route={null} location={{ status: 'error', fix: null, retry }} />)
+  retry.mockClear()
+  fireEvent.click(screen.getByRole('button', { name: es.location.error }))
+  expect(retry).toHaveBeenCalledOnce()
+})
+
+it('location button explains a device without location and does nothing', () => {
+  const onChange = vi.fn()
+  render(<RouteViewport route={route} location={{ status: 'unavailable', fix: null, retry }} follow={{ active: true, onChange }} />)
+  retry.mockClear()
+  const button = screen.getByRole('button', { name: es.location.unavailable })
+  expect(button).toHaveAttribute('aria-disabled', 'true')
+  expect(button).not.toHaveAttribute('aria-pressed')
+  fireEvent.click(button)
+  expect(retry).not.toHaveBeenCalled()
+  expect(onChange).not.toHaveBeenCalled()
+})
+
 it('location button centers on the fix outside a trip', () => {
   render(<RouteViewport route={route} location={located(fix(5.83, -73.03))} />)
   const setView = vi.spyOn(map!, 'setView')
@@ -109,7 +128,7 @@ it('follow pans on each fix and stops after a user drag', () => {
   const onChange = vi.fn()
   const { rerender } = render(<RouteViewport route={route} location={located(fix(5.83, -73.03))} follow={{ active: true, onChange }} />)
   expect(map!.getZoom()).toBe(17)
-  expect(screen.getByRole('button', { name: es.location.following })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: es.location.following })).toHaveAttribute('aria-pressed', 'true')
   const panTo = vi.spyOn(map!, 'panTo')
   rerender(<RouteViewport route={route} location={located(fix(5.831, -73.031))} follow={{ active: true, onChange }} />)
   expect(panTo).toHaveBeenCalledOnce()
@@ -127,12 +146,24 @@ it('stops following on a user zoom and resumes from the button', () => {
   expect(onChange).toHaveBeenCalledWith(false)
   onChange.mockClear()
   rerender(<RouteViewport route={route} location={located(fix(5.83, -73.03))} follow={{ active: false, onChange }} />)
-  fireEvent.click(screen.getByRole('button', { name: es.location.follow }))
+  const toggle = screen.getByRole('button', { name: es.location.follow })
+  expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  fireEvent.click(toggle)
   expect(onChange).toHaveBeenCalledWith(true)
   const panTo = vi.spyOn(map!, 'panTo')
   rerender(<RouteViewport route={route} location={located(fix(5.83, -73.03))} follow={{ active: true, onChange }} />)
   expect(panTo).toHaveBeenCalledOnce()
   expect(map!.getZoom()).toBe(15)
+})
+
+it('Centrar during a trip stops following even when the fit keeps the zoom', () => {
+  const onChange = vi.fn()
+  render(<RouteViewport route={route} location={located(fix(5.83, -73.03))} follow={{ active: true, onChange }} />)
+  // A fit that only pans fires no zoomstart, so the release must be explicit.
+  const fitBounds = vi.spyOn(map!, 'fitBounds').mockImplementation(function (this: LeafletMap) { return this })
+  fireEvent.click(screen.getByRole('button', { name: es.map.center }))
+  expect(onChange).toHaveBeenCalledWith(false)
+  expect(fitBounds).toHaveBeenCalledOnce()
 })
 
 it('refits the route when follow becomes null', () => {
@@ -141,7 +172,7 @@ it('refits the route when follow becomes null', () => {
   const fitBounds = vi.spyOn(map!, 'fitBounds')
   rerender(<RouteViewport route={route} location={located(fix(5.83, -73.03))} follow={null} />)
   expect(fitBounds).toHaveBeenCalledOnce()
-  expect(screen.getByRole('button', { name: es.location.showMine })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: es.location.showMine })).not.toHaveAttribute('aria-pressed')
 })
 
 it('keeps a single MapContainer across follow changes', () => {

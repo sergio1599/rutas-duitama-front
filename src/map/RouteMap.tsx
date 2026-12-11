@@ -81,7 +81,11 @@ export function RouteMap({ route, plannerOverlay, onPick = () => {}, basemap, ap
       {plannerOverlay && <PlannerLayers overlay={plannerOverlay} onPick={onPick} />}
       {plannerOverlay?.picking && <MapPickControl picking={plannerOverlay.picking} onPick={onPick} />}
       {location?.fix && <LiveLocationLayer fix={location.fix} />}
-      {!plannerOverlay?.picking && <RecenterMapControl hasRoute={!!positions} onFit={() => setFitRequest(value => value + 1)}>
+      {!plannerOverlay?.picking && <RecenterMapControl hasRoute={!!positions} onFit={() => {
+        // Framing the route ends follow mode, even when the fit does not change the zoom.
+        follow?.onChange(false)
+        setFitRequest(value => value + 1)
+      }}>
         {location && <LocationControl location={location} follow={follow} />}
       </RecenterMapControl>}
       <MapEffects positions={positions} fitRequest={fitRequest} />
