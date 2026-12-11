@@ -266,8 +266,18 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
           </div>}
           {mode === 'plan' && !tripBar.shown && <div className={styles.results} id="alternativas" tabIndex={-1}>
             {summary && <div className={styles.sheetActions}>
-              <button type="button" className={styles.mobileAction} onClick={editSearch}>{t.app.editSearch}</button>
-              <button type="button" className={styles.mobileAction} onClick={() => setMapOnly(true)}>{t.app.viewMap}</button>
+              <button type="button" className={`${styles.mobileAction} ${styles.iconAction}`} onClick={editSearch}
+                aria-label={t.app.editSearch} title={t.app.editSearch}>
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" />
+                </svg>
+              </button>
+              <button type="button" className={`${styles.mobileAction} ${styles.iconAction}`} onClick={() => setMapOnly(true)}
+                aria-label={t.app.viewMap} title={t.app.viewMap}>
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4Z" /><path d="M9 4v13.5M15 6.5V20" />
+                </svg>
+              </button>
               <button type="button" className={`${styles.mobileAction} ${styles.startAction}`} onClick={startTrip}>{t.trip.start}</button>
             </div>}
             <JourneyResults planner={planner} onStartTrip={startTrip} />

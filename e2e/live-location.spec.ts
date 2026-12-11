@@ -93,6 +93,8 @@ test.describe('with location permission', () => {
     await at(north(680)) // 20 m before B: the engine has left the bus leg, the rider still has to get off.
     await expect(bar(page)).toContainText('Bájate aquí (B)')
     await expect(bar(page)).toContainText('En la buseta · Ruta A1, sentido 1')
+    await expect(bar(page)).toContainText('Punto sugerido · luego camina a tu destino')
+    await expect(bar(page)).not.toContainText('para bajarte en B')
     await at(north(710)) // past B, on the final walk
     await expect(bar(page)).toContainText('Camina a tu destino')
     await expect(bar(page)).toContainText('Faltan ~90 m')
@@ -119,11 +121,47 @@ test.describe('with location permission', () => {
     await at(north(680)) // 20 m before B, which is also the destination
     await expect(bar(page)).toContainText('Bájate aquí (B)')
     await expect(bar(page)).not.toContainText('Llegaste')
+    // The strip stays on the bus being left, like the stage text.
+    await expect(bar(page).getByRole('list', { name: 'Etapa 2 de 3' }).getByRole('listitem').nth(1)).toHaveAttribute('data-state', 'current')
     mkdirSync(screenshots, { recursive: true })
     await mapSettled(page)
+    // The rider stands on the B pin: the dot is stacked above every pin.
+    const stacking = await page.evaluate(() => {
+      const icons = [...document.querySelectorAll<HTMLElement>('.leaflet-marker-pane .leaflet-marker-icon')]
+      const z = (el: HTMLElement) => Number(el.style.zIndex)
+      const dotIcon = icons.find(el => el.classList.contains('live-location-dot'))!
+      return { dot: z(dotIcon), pins: icons.filter(el => el !== dotIcon).map(z) }
+    })
+    expect(stacking.pins.length).toBeGreaterThanOrEqual(2)
+    for (const pin of stacking.pins) expect(stacking.dot).toBeGreaterThan(pin)
     await page.screenshot({ path: `${screenshots}/get-off-${info.project.name}.png` })
     await at(B)
     await expect(bar(page)).toContainText('Llegaste a tu destino')
+  })
+
+  test('one_start_button_per_width_and_one_row_on_phones', async ({ page }, info) => {
+    await plan(page)
+    const results = page.locator('#alternativas')
+    // Phones start from the sheet row only (the card's own button is hidden); desktop has no sheet row.
+    await expect(results.getByRole('button', { name: 'Iniciar viaje' })).toHaveCount(1)
+    await expect(results.getByRole('button', { name: 'Iniciar viaje' })).toBeVisible()
+    test.skip(info.project.name !== 'mobile', 'the sheet row is phone-only')
+    await page.setViewportSize({ width: 320, height: 640 })
+    const row = async (names: string[]) => {
+      const boxes = await Promise.all(names.map(name => results.getByRole('button', { name, exact: true }).first().boundingBox()))
+      const [edit, map, start] = boxes.map(b => b!)
+      for (const icon of [edit, map]) expect([icon.width, icon.height]).toEqual([44, 44])
+      expect(start.height).toBeGreaterThanOrEqual(44)
+      // One row, inside the screen, the start button taking the rest of it.
+      for (const b of [map, start]) expect(Math.abs(b.y + b.height / 2 - (edit.y + edit.height / 2))).toBeLessThan(1)
+      expect(start.x).toBeGreaterThan(map.x + map.width)
+      expect(start.x + start.width).toBeLessThanOrEqual(320)
+      expect(start.width).toBeGreaterThan(150)
+    }
+    await row(['Editar búsqueda', 'Ver mapa', 'Iniciar viaje'])
+    await page.getByRole('button', { name: 'Idioma: Español' }).click()
+    await page.getByRole('menuitemradio', { name: 'Français' }).click()
+    await row(['Modifier la recherche', 'Voir la carte', 'Démarrer le trajet'])
   })
 
   test('no_location_requests_leave_the_device', async ({ page, context }) => {

@@ -28,6 +28,9 @@
   --warning-ink: #704b0d;
   --warning-border: #e6cd8f;
   --focus: #2357d5;
+  --danger-border: #c62828;
+  --danger-ink: #b42318;
+  --danger-soft: #fdecea;
   --map-ground: #e6edf5;
   --map-tile-filter: none;
   --map-label-filter: brightness(.57);
@@ -58,6 +61,9 @@
   --warning-ink: #f6d498;
   --warning-border: #6a542e;
   --focus: #a1baff;
+  --danger-border: #ff8a80;
+  --danger-ink: #ffb4ab;
+  --danger-soft: #3a1c1f;
   --map-ground: #1c2a40;
   --map-tile-filter: brightness(.72) saturate(.65) contrast(.96);
   --map-label-filter: brightness(2.4);

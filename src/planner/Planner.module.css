@@ -429,6 +429,10 @@
   font-weight: 700;
 }
 .startTrip:hover { background: var(--solid-hover); }
+/* Phones start the trip from the results sheet's own row (App.module.css), so the card does not repeat it. */
+@media (max-width: 51.99rem) {
+  .startTrip { display: none; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .startTrip { transition: transform var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out); }
   /* Replaces the shared .96 press scale (styles.css) with the start button's own. */

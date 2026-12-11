@@ -113,13 +113,15 @@
 .finish {
   width: 100%;
   min-height: 48px;
-  border: 1px solid var(--control-border);
+  border: 1.5px solid var(--danger-border);
   border-radius: var(--radius-control);
   background: transparent;
-  color: var(--ink);
+  color: var(--danger-ink);
   font-weight: 700;
 }
-.finish:hover { background: var(--surface-alt); }
+@media (hover: hover) and (pointer: fine) {
+  .finish:hover { background: var(--danger-soft); }
+}
 
 .announce {
   position: absolute;

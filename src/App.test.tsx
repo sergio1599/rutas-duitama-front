@@ -415,6 +415,19 @@ describe('trip in progress', () => {
     return screen.getByRole('region', { name: 'Viaje en curso' })
   }
 
+  it('offers edit search and view map as named icon buttons beside «Iniciar viaje» in the sheet row', async () => {
+    stubGeolocation()
+    stubPlanner()
+    render(<App />)
+    await planJourney()
+    const viewMap = screen.getByRole('button', { name: 'Ver mapa' })
+    expect(viewMap).toHaveAttribute('title', 'Ver mapa')
+    expect(viewMap).toHaveTextContent(/^$/)
+    expect(viewMap.querySelector('svg[aria-hidden=true]')).not.toBeNull()
+    const row = within(viewMap.parentElement!).getAllByRole('button')
+    expect(row.map(button => button.getAttribute('title') ?? button.textContent)).toEqual(['Editar búsqueda', 'Ver mapa', 'Iniciar viaje'])
+  })
+
   it('starts a trip from the selected card and finishes back to the same card', async () => {
     const move = stubGeolocation()
     stubPlanner()
