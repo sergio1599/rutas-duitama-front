@@ -2,7 +2,9 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Map as LeafletMap } from 'leaflet'
 import App from './App'
+import { directOptions } from './test/journeyFixtures'
 import { candidate, controlledHttp, catalogFixture, dynamicFixture } from './test/controlledHttp'
 
 function chooseRoute(input: HTMLElement, value: string) {
@@ -352,4 +354,170 @@ it('offers no install action where the browser cannot install', () => {
   controlledHttp()
   render(<App />)
   expect(screen.queryByRole('button', { name: 'Instalar app' })).toBeNull()
+})
+
+describe('trip in progress', () => {
+  const plannerExamples = JSON.parse(readFileSync('docs/contracts/direct-planner-v1/examples.json', 'utf8'))
+  const cardName = 'Ruta A1 · Trans Tundama S.A. · sentido 1'
+  const restores: (() => void)[] = []
+  afterEach(() => {
+    restores.splice(0).forEach(restore => restore())
+    vi.restoreAllMocks()
+  })
+
+  function defineNavigator(key: string, value: unknown) {
+    Object.defineProperty(navigator, key, { configurable: true, value })
+    restores.push(() => { delete (navigator as unknown as Record<string, unknown>)[key] })
+  }
+
+  // Geolocation that the test feeds by hand.
+  function stubGeolocation() {
+    const watchers: PositionCallback[] = []
+    defineNavigator('geolocation', {
+      watchPosition: vi.fn((ok: PositionCallback) => watchers.push(ok)),
+      clearWatch: vi.fn(),
+    })
+    let clock = 0
+    return (point: { lat: number; lon: number }) => act(() => {
+      const position = { coords: { latitude: point.lat, longitude: point.lon, accuracy: 10 }, timestamp: (clock += 1000) } as GeolocationPosition
+      watchers.at(-1)?.(position)
+    })
+  }
+
+  // Real planner flow against stubbed planner endpoints; the catalog keeps its controlled loader.
+  function stubPlanner() {
+    controlledHttp()
+    const catalogFetch = globalThis.fetch
+    vi.stubGlobal('fetch', (url: string, options?: RequestInit) => {
+      const body = options?.body ? JSON.parse(String(options.body)) : null
+      if (url.endsWith('/places/search')) {
+        const point = body.query === 'Origen ejemplo' ? plannerExamples.direct_request.origin : plannerExamples.direct_request.destination
+        return Promise.resolve(new Response(JSON.stringify({ schema_version: 1, places: [{ id: body.query, label: body.query, point }] })))
+      }
+      if (url.endsWith('/places/reverse')) return Promise.resolve(new Response(JSON.stringify({ schema_version: 1, label: null, approximate: true })))
+      if (url.endsWith('/journeys/options')) return Promise.resolve(new Response(JSON.stringify(directOptions())))
+      return catalogFetch(url, options)
+    })
+  }
+
+  async function planJourney({ choosePlaces = true } = {}) {
+    for (const [label, text] of choosePlaces ? [['Origen', 'Origen ejemplo'], ['Destino', 'Destino ejemplo']] : []) {
+      fireEvent.change(screen.getByRole('combobox', { name: label }), { target: { value: text } })
+      fireEvent.click(await screen.findByRole('option', { name: text }))
+    }
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Buscar viajes' })))
+    return screen.findByRole('button', { name: cardName })
+  }
+
+  function startFromCard() {
+    const results = screen.getByRole('region', { name: 'Resultados del viaje' })
+    fireEvent.click(within(results).getByRole('button', { name: 'Iniciar viaje' }))
+    return screen.getByRole('region', { name: 'Viaje en curso' })
+  }
+
+  it('offers edit search and view map as named icon buttons beside «Iniciar viaje» in the sheet row', async () => {
+    stubGeolocation()
+    stubPlanner()
+    render(<App />)
+    await planJourney()
+    const viewMap = screen.getByRole('button', { name: 'Ver mapa' })
+    expect(viewMap).toHaveAttribute('title', 'Ver mapa')
+    expect(viewMap).toHaveTextContent(/^$/)
+    expect(viewMap.querySelector('svg[aria-hidden=true]')).not.toBeNull()
+    const row = within(viewMap.parentElement!).getAllByRole('button')
+    expect(row.map(button => button.getAttribute('title') ?? button.textContent)).toEqual(['Editar búsqueda', 'Ver mapa', 'Iniciar viaje'])
+  })
+
+  it('starts a trip from the selected card and finishes back to the same card', async () => {
+    const move = stubGeolocation()
+    stubPlanner()
+    render(<App />)
+    const card = await planJourney()
+    expect(card).toHaveAttribute('aria-pressed', 'true')
+    const layout = document.querySelector('[data-trip]')!
+    expect(layout).toHaveAttribute('data-trip', 'false')
+
+    const bar = startFromCard()
+    expect(layout).toHaveAttribute('data-trip', 'true')
+    expect(within(bar).getByRole('button', { name: 'Finalizar viaje' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Resultados del viaje' })).toBeNull()
+    // Desktop keeps the search summary next to the bar (CSS hides it on phones); sheet actions are gone.
+    expect(screen.getAllByRole('button', { name: 'Editar búsqueda' })).toHaveLength(1)
+    const header = document.querySelector('header')!
+    expect(header.querySelector('[data-trip=true]')).not.toBeNull()
+    expect(within(header).getByText('Viaje en curso')).toBeInTheDocument()
+    await waitFor(() => expect(document.activeElement).toBe(bar))
+
+    // Progress updates must not rebuild the drawn journey, or the map would refit and drop follow.
+    const fitBounds = vi.spyOn(LeafletMap.prototype, 'fitBounds')
+    const journey = directOptions().alternatives[0].journey
+    const [lon, lat] = journey.legs[1].geometry.coordinates[0]
+    move({ lat, lon })
+    move({ lat: lat + .00001, lon })
+    expect(within(bar).getByText(/Faltan ~|Prepárate|Bájate|Llegaste/)).toBeInTheDocument()
+    expect(fitBounds).not.toHaveBeenCalled()
+
+    fireEvent.click(within(bar).getByRole('button', { name: 'Finalizar viaje' }))
+    // The bar plays its exit, inert, before it unmounts and the list comes back.
+    expect(bar).toHaveAttribute('data-state', 'closing')
+    expect(bar).toHaveAttribute('inert')
+    // The trip view (phone layout and header) holds until the exit ends, so nothing jumps under the bar.
+    expect(layout).toHaveAttribute('data-trip', 'true')
+    expect(header.querySelector('[data-trip=true]')).not.toBeNull()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Viaje en curso' })).toBeNull())
+    expect(layout).toHaveAttribute('data-trip', 'false')
+    expect(header.querySelector('[data-trip=false]')).not.toBeNull()
+    expect(within(header).queryByText('Viaje en curso')).toBeNull()
+    const again = screen.getByRole('button', { name: cardName })
+    expect(again).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(document.activeElement).toBe(again))
+  })
+
+  it('focuses the selected card even when a frame runs before the list is back', async () => {
+    stubGeolocation()
+    stubPlanner()
+    render(<App />)
+    await planJourney()
+    const bar = startFromCard()
+    // Browsers may run a frame callback before React commits the list; a synchronous frame reproduces that order.
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 0 })
+    fireEvent.click(within(bar).getByRole('button', { name: 'Finalizar viaje' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Viaje en curso' })).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: cardName })))
+  })
+
+  it('ends the trip when switching to explore or editing the search', async () => {
+    stubGeolocation()
+    stubPlanner()
+    render(<App />)
+    await planJourney()
+    startFromCard()
+    fireEvent.click(screen.getByRole('button', { name: 'Explorar rutas' }))
+    expect(screen.queryByRole('region', { name: 'Viaje en curso' })).toBeNull()
+    expect(document.querySelector('[data-trip]')).toHaveAttribute('data-trip', 'false')
+
+    // The chosen places survive the mode switch; only the search runs again.
+    fireEvent.click(screen.getByRole('button', { name: 'Planear viaje' }))
+    await planJourney({ choosePlaces: false })
+    startFromCard()
+    // Desktop: the search summary stays beside the bar, and editing the search ends the trip.
+    fireEvent.click(screen.getByRole('button', { name: 'Editar búsqueda' }))
+    expect(screen.getByRole('combobox', { name: 'Origen' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Viaje en curso' })).toBeNull())
+    expect(document.querySelector('[data-trip]')).toHaveAttribute('data-trip', 'false')
+  })
+
+  it('hides the PWA update notice during a trip', async () => {
+    defineNavigator('serviceWorker', Object.assign(new EventTarget(), { controller: {} }))
+    const registration = Object.assign(new EventTarget(), { installing: null, waiting: Object.assign(new EventTarget(), { state: 'installed', postMessage() {} }) })
+    stubGeolocation()
+    stubPlanner()
+    render(<App pwaRegistration={Promise.resolve(registration as unknown as ServiceWorkerRegistration)} />)
+    expect(await screen.findByRole('region', { name: 'Actualización disponible' })).toBeInTheDocument()
+    await planJourney()
+    startFromCard()
+    expect(screen.queryByRole('region', { name: 'Actualización disponible' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Finalizar viaje' }))
+    expect(await screen.findByRole('region', { name: 'Actualización disponible' })).toBeInTheDocument()
+  })
 })

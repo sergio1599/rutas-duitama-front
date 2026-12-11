@@ -99,7 +99,17 @@ El botón no aparece en Firefox de escritorio, que no instala apps web, ni cuand
 
 **Retirada.** Borrar `sw.js` no basta: los clientes instalados conservan el worker anterior. Para retirar la PWA hay que publicar en el mismo scope un `sw.js` que no intercepte solicitudes, borre las cachés `rutas-duitama:<scope>:*` y llame a `self.registration.unregister()`.
 
-**Verificado y pendiente (2026-12-10).** Con Node 24.24.0 y npm 12.2.3, en Chromium de Playwright 1.63 (escritorio y viewport móvil emulado), pasan 267 pruebas unitarias, 39 escenarios de `test:e2e` y 26 de `test:pwa`; lint y build también pasan. Chromium sin interfaz no reportó errores de instalabilidad en la raíz ni en `/piloto/`. Son pruebas en Chromium de escritorio: **falta instalar la app en un Android real con Chrome y en un iPhone real con Safari**, abrirla en modo standalone y confirmar que muestra el catálogo sin internet. También falta probarla en un preview HTTPS de Amplify: enlace y MIME del manifiesto (`application/manifest+json`) y del worker (`text/javascript`), scope, URL inicial, actualización y errores de API.
+**Verificado y pendiente (2026-12-10).** Con Node 24.24.0 y npm 12.2.3, en Chromium de Playwright 1.63 (escritorio y viewport móvil emulado), pasan 361 pruebas unitarias, 48 escenarios de `test:e2e` y 29 de `test:pwa`; lint y build también pasan. Chromium sin interfaz no reportó errores de instalabilidad en la raíz ni en `/piloto/`. Son pruebas en Chromium de escritorio: **falta instalar la app en un Android real con Chrome y en un iPhone real con Safari**, abrirla en modo standalone y confirmar que muestra el catálogo sin internet. También falta probarla en un preview HTTPS de Amplify: enlace y MIME del manifiesto (`application/manifest+json`) y del worker (`text/javascript`), scope, URL inicial, actualización y errores de API.
+
+## Ubicación en vivo
+
+El punto azul y el modo «Iniciar viaje» usan la geolocalización del navegador (`watchPosition`) y la procesan solo en este dispositivo:
+
+- **Solo en el dispositivo.** La posición vive en memoria. No se envía a ningún servidor, no se escribe en `localStorage`, `sessionStorage` ni caché, y no se registra en consola. El cálculo de distancia restante, etapa y avisos («Prepárate», «Bájate aquí») se hace en el cliente con la geometría del viaje ya recibida.
+- **Sin red.** No añade ninguna solicitud al backend. Con el viaje ya planeado, el seguimiento sigue funcionando sin conexión; solo faltarían las teselas del mapa.
+- **Pantalla bloqueada.** Los navegadores web pausan la geolocalización con la pantalla bloqueada o la pestaña en segundo plano y no hay API estándar para evitarlo. Al volver, el seguimiento se reengancha con la siguiente lectura. Con la pantalla apagada no recibirás avisos. Si se necesita seguimiento continuo, haría falta una app nativa.
+- **Permisos.** Si la ubicación está bloqueada, la app sigue funcionando sin punto; el botón del mapa explica cómo activarla. La ubicación exige un contexto seguro (HTTPS o `localhost`).
+- **Pruebas con Playwright.** `e2e/live-location.spec.ts` concede el permiso (`permissions: ['geolocation']`), fija una posición inicial y la mueve con `context.setGeolocation(...)` a lo largo de un itinerario recto (caminata, buseta, caminata). Comprueba el punto, cada etapa de la barra de viaje, la ausencia de solicitudes de ubicación hacia fuera y el caso de permiso denegado. `e2e/network.ts` contiene la fixture `isolatedNetwork` compartida con `planner.spec.ts`. `npm run test:e2e -- e2e/live-location.spec.ts` ejecuta solo esa especificación.
 
 ## Idiomas
 

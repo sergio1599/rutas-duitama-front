@@ -417,3 +417,24 @@
     background: var(--surface);
   }
 }
+
+.startTrip {
+  width: 100%;
+  min-height: 48px;
+  margin-block-start: .75rem;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--solid);
+  color: var(--solid-ink);
+  font-weight: 700;
+}
+.startTrip:hover { background: var(--solid-hover); }
+/* Phones start the trip from the results sheet's own row (App.module.css), so the card does not repeat it. */
+@media (max-width: 51.99rem) {
+  .startTrip { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .startTrip { transition: transform var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out); }
+  /* Replaces the shared .96 press scale (styles.css) with the start button's own. */
+  :global(.radix-themes) .startTrip:not(:disabled):active:not(:focus-visible) { scale: none; transform: scale(.97); transition-duration: 0ms; }
+}

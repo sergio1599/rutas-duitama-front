@@ -28,6 +28,9 @@
   --warning-ink: #704b0d;
   --warning-border: #e6cd8f;
   --focus: #2357d5;
+  --danger-border: #c62828;
+  --danger-ink: #b42318;
+  --danger-soft: #fdecea;
   --map-ground: #e6edf5;
   --map-tile-filter: none;
   --map-label-filter: brightness(.57);
@@ -58,6 +61,9 @@
   --warning-ink: #f6d498;
   --warning-border: #6a542e;
   --focus: #a1baff;
+  --danger-border: #ff8a80;
+  --danger-ink: #ffb4ab;
+  --danger-soft: #3a1c1f;
   --map-ground: #1c2a40;
   --map-tile-filter: brightness(.72) saturate(.65) contrast(.96);
   --map-label-filter: brightness(2.4);
@@ -128,6 +134,10 @@ button:disabled { cursor: default; }
 .planner-pin-alighting,
 .planner-pin-transfer-boarding { background: #933926; border-radius: 6px; }
 .planner-map-pick button { max-width: 13rem; min-height: 44px; border: 2px solid var(--accent); border-radius: .55rem; padding: .6rem; background: var(--surface); color: var(--ink); font-family: inherit; cursor: pointer; }
+
+/* Live location: a still dot (no pulse) over the routes and a faint accuracy halo. */
+.live-location-dot { box-sizing: border-box; border: 3px solid #fff; border-radius: 50%; background: #1f66e0; box-shadow: 0 1px 4px #101b3199; }
+.leaflet-overlay-pane .live-location-accuracy { fill: #1f66e0; fill-opacity: .15; stroke: #1f66e0; stroke-opacity: .25; }
 
 .leaflet-overlay-pane .historical-line,
 .leaflet-overlay-pane .bus-one-line { stroke: var(--route-one); }

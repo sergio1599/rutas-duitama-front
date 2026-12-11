@@ -5,6 +5,7 @@ import type { Planner } from './usePlanner'
 import { PlaceInput } from './PlaceInput'
 import styles from './Planner.module.css'
 import { useI18n } from '../i18n'
+import { insideCoverage } from '../location/geometry'
 
 type Props = {
   planner: Planner
@@ -35,8 +36,7 @@ export function JourneyForm({ planner, picking, onPick, online = true }: Props) 
     navigator.geolocation.getCurrentPosition(position => {
       if (generation !== locationGeneration.current) return
       const { latitude: lat, longitude: lon } = position.coords
-      // Bounds of the documented routes, with a margin for nearby streets.
-      if (lat < 5.755 || lat > 5.877 || lon < -73.098 || lon > -72.982) {
+      if (!insideCoverage({ lat, lon })) {
         setLocationMessage(t.planner.locationOutside)
         return
       }

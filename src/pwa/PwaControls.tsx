@@ -48,13 +48,15 @@ export function PwaInstallButton({ pwa, className, onPromptClosed }: { pwa: Pwa;
 /**
  * Connection and update notices, rendered once below the header. The live region stays
  * mounted (empty while online) so screen readers announce text added to it.
+ * `deferUpdate` holds back a pending update (updating reloads the page and would drop a trip);
+ * it shows again once the flag clears.
  */
-export function PwaStatus({ pwa }: { pwa: Pwa }): ReactElement {
+export function PwaStatus({ pwa, deferUpdate = false }: { pwa: Pwa; deferUpdate?: boolean }): ReactElement {
   const { t } = useI18n()
   return (
     <div className={styles.status} aria-live="polite">
       {!pwa.online && <p className={styles.notice}>{t.pwa.offline}</p>}
-      {pwa.update !== 'none' && (
+      {pwa.update !== 'none' && !deferUpdate && (
         <div className={styles.update} role="region" aria-label={t.pwa.updateAvailable}>
           <p className={styles.updateText}>
             <span>{t.pwa.updateAvailable}</span>

@@ -309,7 +309,7 @@
   }
 
   .viewport { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 1rem; }
-  .results, .details { grid-column: 1; grid-row: 2; }
+  .results, .details, .tripPanel { grid-column: 1; grid-row: 2; }
 }
 
 @media (max-width: 39rem) {
@@ -328,6 +328,7 @@
 }
 
 .mobileAction, .sheetActions, .menuToggle, .currentView { display: none; }
+.tripPanel { min-width: 0; }
 .headerMenu { display: contents; }
 
 @media (max-width: 51.99rem) {
@@ -449,7 +450,7 @@
   .layout[data-show-results=false][data-planner-status=idle] .results { display: none; }
   .layout[data-show-results=false] .results { grid-row: 3; max-height: 5rem; }
   .layout[data-show-results=false]:is([data-planner-status=error], [data-planner-status=loading], [data-planner-status=ready]) .searchPanel { max-height: 43dvh; }
-  .sheetActions { display: flex; justify-content: space-between; gap: .5rem; padding: .375rem .75rem 0; }
+  .sheetActions { display: flex; align-items: stretch; gap: .5rem; padding: .375rem .75rem 0; }
   .mobileAction {
     display: inline-flex;
     align-items: center;
@@ -462,7 +463,26 @@
     font-size: .8125rem;
     font-weight: 650;
   }
+  /* Edit and map as 44 px icons; «Iniciar viaje» takes the rest of the row (one row down to 320 px, in French too). */
+  .sheetActions .iconAction { flex: none; justify-content: center; width: 2.75rem; padding: 0; }
+  .sheetActions .startAction {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-width: 0;
+    color: var(--solid-ink);
+    background: var(--solid);
+    text-align: center;
+  }
   .details > .mobileAction { margin: .75rem; }
+  /* Trip view: map above, trip bar below; the header keeps brand, language and theme. */
+  .tripPanel { grid-row: 2; width: 100%; max-height: 54dvh; overflow: auto; overscroll-behavior: contain; }
+  /* Two classes, so the sheet look wins over the bar's own (TripBar.module.css loads later). */
+  .tripPanel > .tripSheet { border-width: 1px 0 0; border-radius: 1.125rem 1.125rem 0 0; box-shadow: none; }
+  /* Desktop keeps the search summary beside the trip; on a phone the bar takes its place. */
+  .layout[data-trip=true] .searchPanel { display: none; }
+  .headerContent[data-trip=true] { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .headerContent[data-trip=true] :is(.menuToggle, .headerMenu) { display: none; }
+  .main:has(> .layout[data-trip=true]) .intro { display: none; }
   .selection .mobileAction { margin-top: .5rem; }
   .returnToPanel { position: absolute; right: .75rem; bottom: 1.5rem; z-index: 2; box-shadow: var(--shadow); }
   .footer { display: none; }
@@ -475,6 +495,8 @@
 
 @media (forced-colors: active) {
   .modes button[aria-pressed='true'] { border-bottom-color: Highlight; }
+  /* Icon-only buttons keep a visible edge without their tinted background. */
+  .sheetActions .iconAction { border: 1px solid ButtonText; }
 }
 
 .routeSuggestions {
@@ -540,3 +562,9 @@
 @media (display-mode: standalone) {
   .header { position: sticky; top: 0; z-index: 1001; }
 }
+
+@media (max-width: 51.99rem) and (prefers-reduced-motion: no-preference) {
+  .sheetActions :is(.startAction, .iconAction) { transition: transform var(--motion-fast) var(--ease-out); }
+  :global(.radix-themes) .sheetActions :is(.startAction, .iconAction):active:not(:focus-visible) { scale: none; transform: scale(.97); transition-duration: 0ms; }
+}
+
