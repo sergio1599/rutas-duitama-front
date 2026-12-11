@@ -94,6 +94,38 @@ describe('trip progress', () => {
     expect(Math.abs(back.alongM - 550)).toBeLessThan(5)
   })
 
+  it('does not commit progress from an off-route fix nearer a later pass of the street', () => {
+    // Bus goes 1100 m north, then comes back south on a carriageway 40 m east.
+    const outAndBack = { legs: [
+      makeLeg('walk', [-100, 0], [0, 0]),
+      { ...makeLeg('bus', [0, 0], [0, 1100]), geometry: { type: 'LineString', coordinates: [[0, 0], [0, 1100], [40, 1100], [40, 0]].map(([x, y]) => { const p = at(x, y); return [p.lon, p.lat] }) } },
+      makeLeg('walk', [40, 0], [140, 0]),
+    ] } as unknown as Alternative
+    const p = run(outAndBack, fix(0, 0), fix(0, 100))
+    expect(p).toMatchObject({ legIndex: 1, status: 'tracking' })
+    const off = run(outAndBack, fix(0, 0), fix(0, 100), fix(130, 100), fix(125, 120))
+    expect(off).toMatchObject({ legIndex: 1, status: 'off_route', alongM: p.alongM, remainingM: p.remainingM, legLengthM: p.legLengthM })
+    expect(off.offsetM).toBeGreaterThan(thresholds.offRouteM)
+  })
+
+  it('advances when clearly closer to the start of the next leg', () => {
+    // 50 m off the walk (32 m left on it), 32 m from the bus line 50 m after A.
+    const p = run(direct, fix(0, 0), fix(68, 50))
+    expect(p).toMatchObject({ legIndex: 1, status: 'waiting' })
+  })
+
+  it('does not skip onto the bus leg where the walk passes near it further along', () => {
+    // Walk 200 m south beside the bus line, then 60 m west to A; the bus goes north from A.
+    const journey = { legs: [
+      { ...makeLeg('walk', [60, 200], [0, 0]), geometry: { type: 'LineString', coordinates: [[60, 200], [60, 0], [0, 0]].map(([x, y]) => { const p = at(x, y); return [p.lon, p.lat] }) } },
+      makeLeg('bus', [0, 0], [0, 600]),
+      makeLeg('walk', [0, 600], [100, 600]),
+    ] } as unknown as Alternative
+    // 45 m from the walk, 15 m from the bus line at bus-along 200.
+    const p = run(journey, fix(60, 200), fix(15, 200))
+    expect(p).toMatchObject({ legIndex: 0, status: 'tracking' })
+  })
+
   it('re-acquires further along after a stale gap', () => {
     const p = run(direct, fix(100, 0), fix(100, 100))
     const later = advanceProgress(p, direct, fix(100, 550, { timestamp: p.lastFixAt! + 5 * 60_000 }))

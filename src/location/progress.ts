@@ -4,6 +4,7 @@ import { distanceM, lineLengthM, projectOnLine, type LonLat } from './geometry'
 export const thresholds = {
   arriveM: 30,
   nextLegM: 40,
+  nextLegMarginM: 15,
   offRouteM: 75,
   poorAccuracyM: 100,
   prepareM: 150,
@@ -118,8 +119,12 @@ export function advanceProgress(prev: TripProgress, journey: Journey, fix: Fix):
   // 5. Advance (possibly over several legs) and re-evaluate the same fix.
   while (legIndex < last) {
     const remainingM = Math.max(0, legLengthM - alongM)
+    // Only near the start of the next leg and clearly closer to it, so a walk
+    // that passes by the bus line further along does not skip ahead.
     const next = project(legs[legIndex + 1], fix, 0, thresholds.windowM)
-    const closerToNext = next.offsetM < thresholds.nextLegM && next.offsetM < offsetM
+    const closerToNext = next.alongM < thresholds.boardedM
+      && next.offsetM < thresholds.nextLegM
+      && next.offsetM + thresholds.nextLegMarginM < offsetM
     if (remainingM >= thresholds.arriveM && !closerToNext) break
     legIndex += 1
     const hit = windowed(legs[legIndex], 0)
@@ -128,15 +133,24 @@ export function advanceProgress(prev: TripProgress, journey: Journey, fix: Fix):
     legLengthM = lineLengthM(lineOf(legs[legIndex]))
   }
 
+  // 6. Off route: report it, but commit no progress from an off-route fix
+  // (an unbounded projection could land on a later pass of the same street).
+  if (offsetM > thresholds.offRouteM) {
+    const end = endOf(legs[prev.legIndex])
+    return {
+      ...prev,
+      offsetM,
+      straightM: end ? distanceM(fix, end) : null,
+      status: 'off_route',
+      lastFixAt: fix.timestamp,
+      located: true,
+    }
+  }
+
+  // 7–9.
   const leg = legs[legIndex]
   const remainingM = Math.max(0, legLengthM - alongM)
   const base = { legIndex, alongM, legLengthM, remainingM, offsetM, straightM: null, lastFixAt: fix.timestamp, located: true }
-
-  // 6–9.
-  if (offsetM > thresholds.offRouteM) {
-    const end = endOf(leg)
-    return { ...base, status: 'off_route', straightM: end ? distanceM(fix, end) : null }
-  }
   if (leg.kind === 'bus' && alongM < thresholds.boardedM) return { ...base, status: 'waiting' }
   if (legIndex === last && remainingM <= thresholds.arriveM) return { ...base, status: 'arrived' }
   return { ...base, status: 'tracking' }
