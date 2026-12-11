@@ -65,6 +65,23 @@ self.addEventListener('fetch', event => {
   })())
 })
 
+// A waiting worker sees no controlled clients, and an in-scope URL may belong to a nested
+// deployment (root and /piloto/ on one origin). Each page answers with the scope of its own
+// registration; a page that does not answer in time (older build, frozen tab) still counts.
+function sameDeployment(client) {
+  return new Promise(resolve => {
+    const channel = new MessageChannel()
+    const timer = setTimeout(() => finish(true), 500)
+    function finish(result) {
+      clearTimeout(timer)
+      channel.port1.close()
+      resolve(result)
+    }
+    channel.port1.onmessage = event => finish(event.data?.type !== 'SCOPE' || event.data.scope === SCOPE)
+    client.postMessage({ type: 'WHICH_SCOPE' }, [channel.port2])
+  })
+}
+
 // Only the page's "Actualizar" click sends this. With other app windows open, swapping
 // versions under them could mix catalog files, so ask the user to close them first.
 self.addEventListener('message', event => {
@@ -72,7 +89,9 @@ self.addEventListener('message', event => {
   const port = event.ports[0]
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-    if (windows.filter(client => client.url.startsWith(SCOPE)).length > 1) {
+    const inScope = windows.filter(client => client.url.startsWith(SCOPE))
+    const ours = await Promise.all(inScope.map(sameDeployment))
+    if (ours.filter(Boolean).length > 1) {
       port?.postMessage({ type: 'CLOSE_OTHER_TABS' })
       return
     }

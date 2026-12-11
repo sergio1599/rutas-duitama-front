@@ -198,7 +198,7 @@ test('offline planner keeps typed places and searches again once the connection 
   await expect(origin).toHaveValue('Parque principal')
 })
 
-test('install action uses the browser prompt once and disappears after a dismissal', async ({ page }) => {
+test('install action uses the browser prompt once and disappears after a dismissal', async ({ page }, info) => {
   await page.goto('./')
   await expect(page.getByRole('button', { name: 'Instalar app' })).toHaveCount(0)
   await page.evaluate(() => {
@@ -216,6 +216,9 @@ test('install action uses the browser prompt once and disappears after a dismiss
   expect(await page.evaluate(() => (window as unknown as { prompts: number }).prompts)).toBe(1)
   await expect(install).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Explorar rutas' })).toBeVisible()
+  // The action is gone: focus moves to the menu toggle on phones, to the content on desktop.
+  const target = info.project.name === 'mobile' ? page.locator('[aria-controls="menu-movil"]') : page.locator('#contenido')
+  await expect(target).toBeFocused()
 })
 
 test('an update waits for the click, asks to close other tabs, then reloads once into the new version', async ({ page, context }) => {
