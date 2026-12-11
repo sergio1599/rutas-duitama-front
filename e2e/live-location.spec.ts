@@ -109,9 +109,10 @@ test.describe('with location permission', () => {
     await page.getByRole('button', { name: 'Finalizar viaje' }).click()
     await expect(bar(page)).toHaveCount(0)
     expect(apiRequests.slice(before)).toEqual([])
-    // Due-north line: compare latitudes. The destination is skipped because it is the searched place.
-    const sent = apiRequests.map(r => `${r.url} ${r.body ?? ''}`).join('\n')
-    for (const fix of [A, north(400), B]) expect(sent).not.toContain(fix.lat.toFixed(5))
+    // Due-north line: compare latitudes numerically (full-precision leaks never match a rounded string).
+    // The destination is skipped because it is the searched place.
+    const sent = apiRequests.flatMap(r => `${r.url} ${r.body ?? ''}`.match(/-?\d+\.\d+/g) ?? []).map(Number)
+    for (const fix of [A, north(400), B]) expect(sent.filter(n => Math.abs(n - fix.lat) < 1e-5)).toEqual([])
     const stored = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))
     expect(stored).not.toContain(String(A.lat).slice(0, 8))
     // The isolatedNetwork fixture also fails the test on any request outside the allowed origins.
