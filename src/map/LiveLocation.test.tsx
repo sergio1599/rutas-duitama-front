@@ -166,6 +166,26 @@ it('Centrar during a trip stops following even when the fit keeps the zoom', () 
   expect(fitBounds).toHaveBeenCalledOnce()
 })
 
+it('holds a reading that arrives during the follow zoom until the zoom ends', () => {
+  // Leave the follow zoom in flight: Leaflet animates it in a browser, so zoomend comes later.
+  const setView = LeafletMap.prototype.setView
+  vi.spyOn(LeafletMap.prototype, 'setView').mockImplementation(function (this: LeafletMap, center, zoom, options) {
+    if (zoom !== 17) return setView.call(this, center, zoom, options)
+    this.fire('zoomstart')
+    return this
+  })
+  const onChange = vi.fn()
+  const { rerender } = render(<RouteViewport route={route} location={located(fix(5.83, -73.03))} follow={{ active: true, onChange }} />)
+  const panTo = vi.spyOn(map!, 'panTo')
+  rerender(<RouteViewport route={route} location={located(fix(5.831, -73.031))} follow={{ active: true, onChange }} />)
+  rerender(<RouteViewport route={route} location={located(fix(5.832, -73.032))} follow={{ active: true, onChange }} />)
+  expect(panTo).not.toHaveBeenCalled()
+  act(() => { map!.fire('zoomend') })
+  expect(panTo).toHaveBeenCalledOnce()
+  expect(panTo.mock.calls[0][0]).toEqual([5.832, -73.032])
+  expect(onChange).not.toHaveBeenCalled()
+})
+
 it('refits the route when follow becomes null', () => {
   const onChange = vi.fn()
   const { rerender } = render(<RouteViewport route={route} location={located(fix(5.83, -73.03))} follow={{ active: true, onChange }} />)

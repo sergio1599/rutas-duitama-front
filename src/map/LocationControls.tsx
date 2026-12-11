@@ -48,6 +48,8 @@ export function FollowCamera({ fix, follow }: { fix: Fix | null; follow: Follow 
   const zoomedForTrip = useRef(false)
   // Set before a zoom we start ourselves, so its zoomstart is not read as a gesture; zoomend clears it.
   const ownZoom = useRef(false)
+  // A reading that arrived during that zoom: panning mid-zoom leaves the map off target, so it waits for zoomend.
+  const pending = useRef<[number, number] | null>(null)
 
   useEffect(() => { onChangeRef.current = onChange }, [onChange])
 
@@ -56,11 +58,17 @@ export function FollowCamera({ fix, follow }: { fix: Fix | null; follow: Follow 
     if (!active) return
     const release = () => onChangeRef.current(false)
     const onZoomStart = () => { if (!ownZoom.current) release() }
-    const onZoomEnd = () => { ownZoom.current = false }
+    const onZoomEnd = () => {
+      ownZoom.current = false
+      const target = pending.current
+      pending.current = null
+      if (target) map.panTo(target, { animate: canAnimateMap() })
+    }
     map.on('dragstart', release)
     map.on('zoomstart', onZoomStart)
     map.on('zoomend', onZoomEnd)
     return () => {
+      pending.current = null
       map.off('dragstart', release)
       map.off('zoomstart', onZoomStart)
       map.off('zoomend', onZoomEnd)
@@ -75,6 +83,8 @@ export function FollowCamera({ fix, follow }: { fix: Fix | null; follow: Follow 
       zoomedForTrip.current = true
       ownZoom.current = map.getZoom() !== followZoom
       map.setView(target, followZoom, { animate })
+    } else if (ownZoom.current) {
+      pending.current = target
     } else {
       map.panTo(target, { animate })
     }
