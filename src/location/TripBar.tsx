@@ -4,7 +4,8 @@ import { operatorFamily } from '../data/routeOperators'
 import { formatDistance, useI18n } from '../i18n'
 import type { Lang, Messages } from '../i18n'
 import type { Alternative, BusSection, TransferAlternative } from '../planner/types'
-import { boardingM, gettingOff, legTarget, roundDistance, thresholds, type TripProgress } from './progress'
+import { lineLengthM } from './geometry'
+import { boardingM, gettingOff, legTarget, roundDistance, thresholds, type Alighting, type TripProgress } from './progress'
 import type { LiveLocation, LocationStatus } from './useLiveLocation'
 import styles from './TripBar.module.css'
 
@@ -21,6 +22,22 @@ function sectionAt(journey: Journey, legIndex: number): BusSection {
   return journey
 }
 
+const legLengthM = (journey: Journey, index: number) => lineLengthM(journey.legs[index]?.geometry.coordinates ?? [])
+
+/** «Bájate aquí» is on screen: the bus the rider is leaving, whatever leg the engine has moved on to. */
+function alightingOf(progress: TripProgress): Alighting | null {
+  return progress.status === 'tracking' || progress.status === 'waiting' ? gettingOff(progress) : null
+}
+
+// What comes after getting off (the headline already names the stop). A walk under 30 m is no walk to the rider.
+function afterGettingOff(journey: Journey, alighting: Alighting, t: Messages): string {
+  const walksOn = legLengthM(journey, alighting.legIndex + 1) >= thresholds.arriveM
+  if ('first' in journey && alighting.legIndex === 1) {
+    return walksOn ? t.trip.thenWalkTo('2') : t.trip.thenWait(journey.second.route_code, '2')
+  }
+  return walksOn ? t.trip.thenWalkToDestination : t.trip.suggestedPoint
+}
+
 /**
  * Words for the trip bar, and the bus they are about. `announce` only changes with the stage, the status
  * or the 150 m / 30 m crossings.
@@ -31,13 +48,12 @@ export function tripCopy(journey: Journey, progress: TripProgress, t: Messages, 
 
   // The engine leaves a bus leg 30 m before its end (and runs through a 0 m walk after it), so «Bájate aquí»
   // follows the bus the rider just left, whatever leg comes next, until they reach its end.
-  const alighting = status === 'tracking' || status === 'waiting' ? gettingOff(progress) : null
+  const alighting = alightingOf(progress)
   if (alighting) {
     const section = sectionAt(journey, alighting.legIndex)
     const stage = t.trip.onBus(section.route_code, section.direction)
-    const alight = legTarget(journey, alighting.legIndex).label
-    const headline = t.trip.getOff(alight)
-    return { stage, headline, detail: t.trip.toAlight(alight), announce: `${stage}. ${headline}`, section }
+    const headline = t.trip.getOff(legTarget(journey, alighting.legIndex).label)
+    return { stage, headline, detail: afterGettingOff(journey, alighting, t), announce: `${stage}. ${headline}`, section }
   }
 
   const leg = journey.legs[legIndex]
@@ -77,6 +93,8 @@ export function tripCopy(journey: Journey, progress: TripProgress, t: Messages, 
   return { stage, headline: t.trip.remaining(distance(progress.remainingM)), detail: toTarget, announce: stage, section }
 }
 
+const shareOf = (alongM: number, lengthM: number) => lengthM > 0 ? Math.min(1, Math.max(0, alongM / lengthM)) : 0
+
 export function TripBar({ journey, progress, location, onFinish, closing = false, onExited, className }: {
   journey: Journey
   progress: TripProgress
@@ -99,8 +117,12 @@ export function TripBar({ journey, progress, location, onFinish, closing = false
   const copy = tripCopy(journey, progress, t, lang)
   const { section } = copy
   const needsLocation = !location.fix && noLocation.includes(location.status)
+  // While getting off, the strip stays on the bus being left, like the stage text and the pill.
+  const alighting = alightingOf(progress)
+  const currentLeg = alighting ? alighting.legIndex : progress.legIndex
   const legShare = progress.status === 'arrived' ? 1
-    : progress.legLengthM > 0 ? Math.min(1, progress.alongM / progress.legLengthM) : 0
+    : alighting ? shareOf(legLengthM(journey, alighting.legIndex) - alighting.remainingM, legLengthM(journey, alighting.legIndex))
+    : shareOf(progress.alongM, progress.legLengthM)
 
   return <section id="viaje" className={className ? `${styles.bar} ${className}` : styles.bar} tabIndex={-1} aria-label={t.trip.inProgress}
     data-state={closing ? 'closing' : 'open'} inert={closing}
@@ -116,10 +138,10 @@ export function TripBar({ journey, progress, location, onFinish, closing = false
       <p className={styles.headline}>{copy.headline}</p>
       {copy.detail && <p className={styles.detail}>{copy.detail}</p>}
     </>}
-    <ol className={styles.stages} role="list" aria-label={t.trip.stage(progress.legIndex + 1, journey.legs.length)}
+    <ol className={styles.stages} role="list" aria-label={t.trip.stage(currentLeg + 1, journey.legs.length)}
       style={{ gridTemplateColumns: journey.legs.map(leg => leg.kind === 'bus' ? '2.4fr' : '1fr').join(' ') }}>
       {journey.legs.map((leg, index) => {
-        const state = index < progress.legIndex ? 'done' : index === progress.legIndex ? 'current' : 'pending'
+        const state = index < currentLeg ? 'done' : index === currentLeg ? 'current' : 'pending'
         const style = state === 'current' ? { '--stage-progress': `${Math.round(legShare * 100)}%` } as CSSProperties : undefined
         return <li key={index} data-state={state} data-leg={leg.kind}
           data-operator-family={leg.kind === 'bus' ? operatorFamily(sectionAt(journey, index)) : undefined} style={style}>

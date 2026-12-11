@@ -82,15 +82,17 @@ describe('tripCopy', () => {
 
     // Real fixes approaching and passing B: prepare, get off, then the final walk.
     const approaching = run(direct, fix(100, 0), fix(100, 300), fix(100, 470))
-    const atB = advanceProgress(approaching, direct, fix(100, 590))
+    const atB = advanceProgress(approaching, direct, fix(100, 580))
     const pastB = advanceProgress(atB, direct, fix(140, 600))
     expect([approaching, atB, pastB].map(p => copy(p).headline)).toEqual(['Prepárate: B a ~130 m', 'Bájate aquí (B)', 'Faltan ~60 m'])
-    expect(copy(atB).detail).toBe('para bajarte en B (punto sugerido)')
+    // The detail does not repeat the headline: it says what comes after getting off.
+    expect(copy(atB).detail).toBe('Punto sugerido · luego camina a tu destino')
     expect(copy(pastB).stage).toBe('Camina a tu destino')
     expect(copy(atB).announce).not.toBe(copy(approaching).announce)
 
-    const atOne = run(transfer, fix(100, 0), fix(100, 300), fix(100, 590))
+    const atOne = run(transfer, fix(100, 0), fix(100, 300), fix(100, 580))
     expect(copy(atOne, transfer).headline).toBe('Bájate aquí (1)')
+    expect(copy(atOne, transfer).detail).toBe('Punto sugerido · luego camina hasta 2')
   })
 
   it('asks to get off bus 1 before waiting for bus 2 across a 0 m transfer walk', () => {
@@ -101,7 +103,7 @@ describe('tripCopy', () => {
     expect(steps.map(c => c.headline)).toEqual(['Faltan ~300 m', 'Bájate aquí (1)', 'Faltan ~600 m'])
     expect(steps.map(c => c.stage)).toEqual(['En la buseta · Ruta 12, sentido 1', 'En la buseta · Ruta 12, sentido 1', 'Espera la buseta 7 en 2'])
     expect(steps.map(c => c.section.route_code)).toEqual(['12', '12', '7'])
-    expect(steps[1].detail).toBe('para bajarte en 1 (punto sugerido)')
+    expect(steps[1].detail).toBe('Punto sugerido · luego espera la buseta 7 en 2')
   })
 
   it('asks to get off at B before arriving across a 0 m final walk', () => {
@@ -110,6 +112,7 @@ describe('tripCopy', () => {
     const atB = advanceProgress(nearB, zeroFinalWalk, fix(100, 600))
     expect([prepare, nearB, atB].map(p => copy(p, zeroFinalWalk).headline)).toEqual(['Prepárate: B a ~100 m', 'Bájate aquí (B)', 'Llegaste a tu destino'])
     expect(copy(nearB, zeroFinalWalk).stage).toBe('En la buseta · Ruta 12, sentido 1')
+    expect(copy(nearB, zeroFinalWalk).detail).toBe('Punto sugerido')
   })
 
   it('waits at A for a 27 m bus leg, then asks to get off', () => {
@@ -176,6 +179,28 @@ describe('TripBar', () => {
 
     render(<TripBar journey={transfer} progress={startProgress(transfer)} location={live()} onFinish={vi.fn()} />)
     expect(within(screen.getByRole('list', { name: 'Etapa 1 de 5' })).getAllByRole('listitem')).toHaveLength(5)
+  })
+
+  it('keeps the bus being left as the current stage while asking to get off', () => {
+    const stateOf = (journey: Alternative | TransferAlternative, progress: TripProgress, name: string) => {
+      const { unmount } = render(<TripBar journey={journey} progress={progress} location={live()} onFinish={vi.fn()} />)
+      const items = within(screen.getByRole('list', { name })).getAllByRole('listitem')
+      const states = items.map(item => item.dataset.state)
+      const share = items.find(item => item.dataset.state === 'current')?.style.getPropertyValue('--stage-progress')
+      unmount()
+      return { states, share }
+    }
+    // Direct, 20 m before B: the engine is on the final walk, the bar still on the bus.
+    const nearB = run(direct, fix(100, 0), fix(100, 300), fix(100, 580))
+    expect(nearB.legIndex).toBe(2)
+    expect(stateOf(direct, nearB, 'Etapa 2 de 3')).toEqual({ states: ['done', 'current', 'pending'], share: '97%' })
+    // 0 m transfer walk, 20 m before 1: the engine waits for bus 2, the bar is still on bus 1.
+    const nearOne = run(zeroTransferWalk, fix(100, 0), fix(100, 300), fix(100, 580))
+    expect(nearOne.legIndex).toBe(3)
+    expect(stateOf(zeroTransferWalk, nearOne, 'Etapa 2 de 5')).toEqual({ states: ['done', 'current', 'pending', 'pending', 'pending'], share: '97%' })
+    // Once at 1, the bar moves on to bus 2.
+    const atOne = advanceProgress(nearOne, zeroTransferWalk, fix(100, 600))
+    expect(stateOf(zeroTransferWalk, atOne, 'Etapa 4 de 5').states).toEqual(['done', 'done', 'done', 'current', 'pending'])
   })
 
   it('shows the route badge, the copy and finishes from a full-width button', () => {

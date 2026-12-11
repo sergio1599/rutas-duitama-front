@@ -239,12 +239,13 @@ describe('trip progress', () => {
     const before = run(zeroFinalWalk, fix(100, 0), fix(100, 300), fix(100, 580))
     expect(before).toMatchObject({ legIndex: 2, status: 'tracking', alighted: { legIndex: 1 } })
     expect(gettingOff(before)).not.toBeNull()
-    const closer = advanceProgress(before, zeroFinalWalk, fix(100, 590))
+    const closer = advanceProgress(before, zeroFinalWalk, fix(100, 586))
     expect(closer).toMatchObject({ legIndex: 2, status: 'tracking' })
-    expect(closer.alighted!.remainingM).toBeCloseTo(10, 0)
+    expect(closer.alighted!.remainingM).toBeCloseTo(14, 0)
     // Jitter back does not undo the approach.
-    expect(advanceProgress(closer, zeroFinalWalk, fix(100, 585)).alighted!.remainingM).toBe(closer.alighted!.remainingM)
-    const atB = advanceProgress(closer, zeroFinalWalk, fix(100, 600))
+    expect(advanceProgress(closer, zeroFinalWalk, fix(100, 583)).alighted!.remainingM).toBe(closer.alighted!.remainingM)
+    // Within 12 m of B (or the fix's accuracy, up to 25 m) the rider is at B.
+    const atB = advanceProgress(closer, zeroFinalWalk, fix(100, 590))
     expect(atB).toMatchObject({ legIndex: 2, status: 'arrived', alighted: null })
     // Still on the bus 31 m before B: neither arrived nor getting off.
     const early = run(zeroFinalWalk, fix(100, 0), fix(100, 300), fix(100, 569))
@@ -278,10 +279,10 @@ describe('trip progress', () => {
     }
     const atA = run(journey, vertex(1, 0))
     expect(atA).toMatchObject({ legIndex: 1, status: 'waiting', alighted: null })
-    // The middle vertex of the 27 m bus: on board, 1 a few metres ahead.
+    // The middle vertex of the 27 m bus: on board, 1 is 6 m ahead, so the rider is already at 1.
     const nearOne = advanceProgress(atA, journey, vertex(1, 1))
-    expect(nearOne).toMatchObject({ legIndex: 3, status: 'waiting', alighted: { legIndex: 1 } })
-    expect(gettingOff(nearOne)).not.toBeNull()
+    expect(nearOne).toMatchObject({ legIndex: 3, status: 'waiting', alighted: null })
+    expect(gettingOff(nearOne)).toBeNull()
     const atOne = advanceProgress(nearOne, journey, vertex(1, -1))
     expect(atOne).toMatchObject({ legIndex: 3, status: 'waiting', alighted: null })
     const busTwo = advanceProgress(atOne, journey, along(3, .6))
@@ -289,6 +290,79 @@ describe('trip progress', () => {
     const nearB = advanceProgress(busTwo, journey, along(3, 1 - 20 / 126.55))
     expect(nearB).toMatchObject({ legIndex: 4, status: 'tracking', alighted: { legIndex: 3 } })
     expect(advanceProgress(nearB, journey, vertex(3, -1))).toMatchObject({ legIndex: 4, status: 'arrived', alighted: null })
+  })
+
+  // Deterministic GPS noise: each fix lands up to `radius` metres from the true position.
+  const jitter = (seed: number) => {
+    let state = seed >>> 0
+    const next = () => {
+      state = (state + 0x6d2b79f5) >>> 0
+      let t = state
+      t = Math.imul(t ^ (t >>> 15), t | 1)
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+    return (x: number, y: number, radius: number, accuracy: number): Fix => {
+      const angle = next() * 2 * Math.PI
+      const r = Math.sqrt(next()) * radius
+      return fix(x + r * Math.cos(angle), y + r * Math.sin(angle), { accuracy })
+    }
+  }
+
+  it.each([10, 15, 20, 25])('waits for bus 2 within a few jittered fixes %i m short of a 0 m-walk transfer point', short => {
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const noisy = jitter(seed * 100 + short)
+      let p = run(zeroTransferWalk, fix(100, 0), fix(100, 300))
+      const waitingForTwo: boolean[] = []
+      for (let i = 0; i < 10; i += 1) {
+        // Standing still, readings scattered up to 20 m around the rider, accuracy 20 m (urban GPS).
+        p = advanceProgress(p, zeroTransferWalk, noisy(100, 600 - short, 20, 20))
+        waitingForTwo.push(p.legIndex === 3 && p.status === 'waiting' && gettingOff(p) === null)
+      }
+      // «Espera la buseta 7 en 2» within a few readings, and «Bájate aquí (1)» never comes back.
+      const first = waitingForTwo.indexOf(true)
+      expect(first).toBeGreaterThanOrEqual(0)
+      expect(first).toBeLessThan(3)
+      expect(waitingForTwo.slice(first).every(Boolean)).toBe(true)
+    }
+  })
+
+  it('arrives at a destination 22 m off the end of the bus line, behind it', () => {
+    // The final walk heads back beside the bus line: the destination projects 9 m before B.
+    const side = { legs: [
+      makeLeg('walk', [0, 0], [100, 0]),
+      makeLeg('bus', [100, 0], [100, 600]),
+      makeLeg('walk', [100, 600], [120, 591]),
+    ] } as unknown as Alternative
+    const nearB = run(side, fix(100, 0), fix(100, 300), fix(100, 580))
+    // Still nearer B than the destination: get off first.
+    expect(nearB).toMatchObject({ legIndex: 2, status: 'tracking', alighted: { legIndex: 1 } })
+    expect(gettingOff(nearB)).not.toBeNull()
+    const noisy = jitter(7)
+    let p = nearB
+    for (let i = 0; i < 4; i += 1) p = advanceProgress(p, side, noisy(120, 591, 6, 10))
+    expect(p).toMatchObject({ legIndex: 2, status: 'arrived', alighted: null })
+  })
+
+  it('never asks to get off at 1 again on bus 2, even where its route passes back near 1', () => {
+    // Bus 2 loops east and back west 15 m south of 1, then heads north 18 m east of it.
+    const loop = { kind: 'transfer', legs: [
+      makeLeg('walk', [0, 0], [100, 0]),
+      makeLeg('bus', [100, 0], [100, 600]),
+      makeLeg('walk', [100, 600], [100, 600]),
+      { ...makeLeg('bus', [100, 600], [118, 1200]), geometry: { type: 'LineString', coordinates: [[100, 600], [160, 600], [160, 585], [118, 585], [118, 1200]].map(([x, y]) => { const q = at(x, y); return [q.lon, q.lat] }) } },
+      makeLeg('walk', [118, 1200], [218, 1200]),
+    ] } as unknown as TransferAlternative
+    const waiting = run(loop, fix(100, 0), fix(100, 300), fix(100, 585))
+    expect(waiting).toMatchObject({ legIndex: 3, status: 'waiting', alighted: { legIndex: 1 } })
+    // The next reading is already on bus 2 where it passes 23 m from 1 (bus 1 projecting 15 m short of it):
+    // only boarding bus 2 clears the get-off prompt here.
+    const onBusTwo = advanceProgress(waiting, loop, fix(118, 585))
+    expect(onBusTwo).toMatchObject({ legIndex: 3, status: 'tracking', alighted: null })
+    const later = [fix(130, 600), fix(160, 595), fix(130, 585), fix(118, 590)]
+      .reduce((p, f) => advanceProgress(p, loop, f), waiting)
+    expect(later).toMatchObject({ legIndex: 3, status: 'tracking', alighted: null })
+    expect(gettingOff(later)).toBeNull()
   })
 
   it('rounds distances', () => {

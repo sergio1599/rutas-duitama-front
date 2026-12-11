@@ -13,13 +13,17 @@ export const thresholds = {
   windowM: 400,
   /** Floating-point slack: this close to the end of a bus leg, the rider has reached the stop. */
   reachedM: 1,
+  /** A rider getting off counts as at the stop within this radius, widened up to `atStopMaxM` by the fix's accuracy. */
+  atStopM: 12,
+  atStopMaxM: 25,
   staleFixMs: 60_000,
 } as const
 
 export type Fix = { lat: number; lon: number; accuracy: number; timestamp: number }
 export type TripStatus = 'no_location' | 'tracking' | 'waiting' | 'off_route' | 'weak_signal' | 'arrived'
 /**
- * The bus leg the rider just left (the engine moves on 30 m before its end), until they reach its end.
+ * The bus leg the rider just left (the engine moves on 30 m before its end), until they reach its end
+ * (or are within `atStopRadiusM` of it), move 30 m away from it, or board a later bus.
  * `remainingM` is what is left along that bus leg; `distanceM` the straight distance to its end.
  */
 export type Alighting = { legIndex: number; remainingM: number; distanceM: number }
@@ -67,6 +71,11 @@ export function gettingOff({ alighted }: Pick<TripProgress, 'alighted'>): Alight
   return alighted && alighted.distanceM < thresholds.arriveM ? alighted : null
 }
 
+/** How close a fix must be to the alight point to count as there: 12 m, or the fix's accuracy up to 25 m. */
+export function atStopRadiusM(accuracy: number): number {
+  return Math.max(thresholds.atStopM, Math.min(accuracy, thresholds.atStopMaxM))
+}
+
 export function roundDistance(m: number): number {
   return m > 200 ? Math.round(m / 50) * 50 : Math.round(m / 10) * 10
 }
@@ -101,7 +110,9 @@ export function startProgress(journey: Journey): TripProgress {
   }
 }
 
-// Follows the rider toward the end of the bus leg they left; null once they reach it.
+// Follows the rider toward the end of the bus leg they left; null once they are at the stop
+// (projection at its end, or within the accuracy-widened radius, so GPS jitter short of it does not
+// keep «Bájate aquí» forever) or 30 m away from it.
 function followAlighting(prev: Alighting, journey: Journey, fix: Fix): Alighting | null {
   const bus = journey.legs[prev.legIndex]
   const lengthM = lineLengthM(lineOf(bus))
@@ -109,7 +120,9 @@ function followAlighting(prev: Alighting, journey: Journey, fix: Fix): Alighting
   const remainingM = Math.min(prev.remainingM, Math.max(0, lengthM - hit.alongM))
   if (remainingM < thresholds.reachedM) return null
   const end = endOf(bus)
-  return { legIndex: prev.legIndex, remainingM, distanceM: end ? distanceM(fix, end) : 0 }
+  const straightM = end ? distanceM(fix, end) : 0
+  if (straightM < atStopRadiusM(fix.accuracy) || straightM >= thresholds.arriveM) return null
+  return { legIndex: prev.legIndex, remainingM, distanceM: straightM }
 }
 
 export function advanceProgress(prev: TripProgress, journey: Journey, fix: Fix): TripProgress {
@@ -186,10 +199,20 @@ export function advanceProgress(prev: TripProgress, journey: Journey, fix: Fix):
   // 7–9.
   const leg = legs[legIndex]
   const remainingM = Math.max(0, legLengthM - alongM)
+  const boarded = leg.kind === 'bus' && alongM >= boardingM(legLengthM)
+  // On a later bus the previous stop is behind the rider, even where the new route passes near it.
+  if (alighted && boarded && legIndex > alighted.legIndex) alighted = null
   alighted = alighted && followAlighting(alighted, journey, fix)
   const base = { legIndex, alongM, legLengthM, remainingM, offsetM, straightM: null, lastFixAt: fix.timestamp, located: true, alighted }
-  if (leg.kind === 'bus' && alongM < boardingM(legLengthM)) return { ...base, status: 'waiting' }
-  // With a short final walk the destination is near B: the rider gets off before arriving.
-  if (legIndex === last && remainingM <= thresholds.arriveM && !gettingOff(base)) return { ...base, status: 'arrived' }
+  if (leg.kind === 'bus' && !boarded) return { ...base, status: 'waiting' }
+  if (legIndex === last && remainingM <= thresholds.arriveM) {
+    // Arrival wins, except while the rider is still nearer the stop to get off at than the destination
+    // (a 0 m final walk: «Bájate aquí (B)» first, «Llegaste» once at B).
+    const off = gettingOff(base)
+    const destination = endOf(leg)
+    if (!off || (destination !== null && distanceM(fix, destination) < off.distanceM)) {
+      return { ...base, alighted: null, status: 'arrived' }
+    }
+  }
   return { ...base, status: 'tracking' }
 }
