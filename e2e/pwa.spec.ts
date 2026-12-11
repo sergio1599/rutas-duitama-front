@@ -338,3 +338,20 @@ test('header clears the iOS status bar and notch at every width', async ({ page 
   expect(headerRules).toContain('safe-area-inset-left')
   expect(headerRules).toContain('safe-area-inset-right')
 })
+
+test('header is a sticky, opaque, full-width bar so iOS skips its top-edge blur', async ({ page }, info) => {
+  // iOS 26+ home-screen apps blur the top edge unless a fixed or sticky opaque box
+  // at least 90% of the viewport wide covers it (WebKit colour-extension rule).
+  test.skip(info.project.name !== 'mobile', 'The rule applies to phone-width installed apps')
+  await page.goto('./')
+  const header = await page.locator('header').evaluate(element => {
+    const style = getComputedStyle(element)
+    const box = element.getBoundingClientRect()
+    return { position: style.position, top: style.top, alpha: style.backgroundColor.startsWith('rgba') ? style.backgroundColor : 'opaque', y: box.top, widthRatio: box.width / window.innerWidth }
+  })
+  expect(['sticky', 'fixed']).toContain(header.position)
+  expect(header.top).toBe('0px')
+  expect(header.alpha).toBe('opaque')
+  expect(header.y).toBe(0)
+  expect(header.widthRatio).toBeGreaterThanOrEqual(0.9)
+})
