@@ -80,7 +80,7 @@ Validación local de este incremento con Node 24: 117 pruebas unitarias y los 14
 
 ## Aplicación instalable y modo sin conexión
 
-Rutas Duitama es una PWA. `public/manifest.webmanifest` usa `id`, `start_url` y `scope` relativos (`./`), así que la instalación respeta la base de Vite, sea la raíz o un subdirectorio como `/piloto/`. Los iconos PNG (192 y 512 px `any`, 512 px `maskable` con margen seguro y 180 px para iOS) se generan desde `public/buseta.svg` con `node scripts/generate-icons.mjs`.
+Rutas Duitama es una PWA. `public/manifest.webmanifest` usa `id`, `start_url` y `scope` relativos (`./`), así que la instalación respeta la base de Vite, sea la raíz o un subdirectorio como `/piloto/`. Los iconos PNG (192 y 512 px `any`, 512 px `maskable` con margen seguro y 180 px para iOS) se generan desde `public/buseta.svg` con `node scripts/generate-icons.mjs`: buseta blanca sobre un degradado de grafito a negro, al estilo de los iconos oscuros de iOS. iOS guarda el icono al añadir la app a la pantalla de inicio; para ver uno nuevo hay que eliminarla y volver a añadirla. Chrome en Android lo actualiza por su cuenta.
 
 **Instalar.** El botón «Instalar app» del encabezado (dentro del menú en móvil) usa el diálogo nativo cuando el navegador lo ofrece (Chrome, Edge, Samsung Internet). Si no lo ofrece, muestra los pasos para cada plataforma:
 - **iPhone o iPad, con cualquier navegador desde iOS 16.4:** Compartir, en la barra inferior de Safari o en la barra de direcciones o el menú ⋯ de Chrome, Edge o Firefox. Luego «Agregar a pantalla de inicio».
