@@ -1,0 +1,122 @@
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { mkdirSync } from 'node:fs'
+import { directOptions } from '../src/test/journeyFixtures'
+import { apiRequests, examples, journey, test } from './network'
+
+const screenshots = '.superpowers/sdd/2026-12-10-ubicacion-en-vivo/screenshots'
+const M_PER_DEG = 111195
+const ORIGIN = examples.direct_request.origin
+// A straight line north inside the coverage: walk 100 m, bus 600 m, walk 100 m.
+const north = (meters: number) => ({ lat: ORIGIN.lat + meters / M_PER_DEG, lon: ORIGIN.lon })
+const A = north(100)
+const B = north(700)
+const DESTINATION = north(800)
+const line = (...points: { lat: number; lon: number }[]): [number, number][] => points.map(p => [p.lon, p.lat])
+
+function straightJourney() {
+  const result = journey()
+  const a = result.alternatives[0]
+  a.boarding.position.point = A
+  a.boarding.walking_endpoint = A
+  a.alighting.position.point = B
+  a.alighting.walking_endpoint = B
+  a.alighting.position.distance_m = a.boarding.position.distance_m + 600
+  a.boarding.gap_m = a.alighting.gap_m = 0
+  a.legs[0].distance_m = 100
+  a.legs[1].distance_m = 600
+  a.legs[2].distance_m = 100
+  a.legs[0].geometry.coordinates = line(ORIGIN, A)
+  a.legs[1].geometry.coordinates = line(A, B)
+  a.legs[2].geometry.coordinates = line(B, DESTINATION)
+  return result
+}
+
+async function plan(page: Page) {
+  // The search endpoints are the straight line's ends, so the planner accepts its geometry.
+  await page.route('**/api/v1/places/search', route => {
+    const query = route.request().postDataJSON().query
+    return route.fulfill({ json: { schema_version: 1, places: [{ id: query, label: query, point: query === 'Origen ejemplo' ? ORIGIN : DESTINATION }] } })
+  })
+  await page.route('**/api/v1/journeys/options', route => route.fulfill({ json: directOptions(straightJourney()) }))
+  await page.goto('./')
+  for (const label of ['Origen', 'Destino']) {
+    await page.getByRole('combobox', { name: label, exact: true }).fill(`${label} ejemplo`)
+    await page.getByRole('option', { name: `${label} ejemplo`, exact: true }).click()
+  }
+  await page.getByRole('button', { name: 'Buscar viajes', exact: true }).click()
+  await expect(page.locator('.leaflet-overlay-pane path.planner-leg')).toHaveCount(3)
+}
+
+const bar = (page: Page) => page.getByRole('region', { name: 'Viaje en curso' })
+const dot = (page: Page) => page.locator('.live-location-dot')
+
+test.describe('with location permission', () => {
+  test.use({ permissions: ['geolocation'], geolocation: { latitude: ORIGIN.lat, longitude: ORIGIN.lon, accuracy: 10 } })
+
+  test('live_dot_and_full_trip', async ({ page, context }, info) => {
+    const at = (p: { lat: number; lon: number }) => context.setGeolocation({ latitude: p.lat, longitude: p.lon, accuracy: 10 })
+    await plan(page)
+    await expect(dot(page)).toHaveCount(1)
+    await page.getByRole('button', { name: 'Iniciar viaje' }).first().click()
+    await expect(bar(page)).toBeVisible()
+    await expect(bar(page)).toContainText('Camina hasta A')
+
+    await at(A)
+    await expect(bar(page)).toContainText('Espera la buseta A1 en A')
+
+    await at(north(400)) // 300 m along the bus leg
+    await expect(bar(page)).toContainText(/En la buseta · Ruta A1, sentido 1/)
+    await expect(bar(page)).toContainText(/Faltan ~\d+ m/)
+    await expect(bar(page)).toContainText('para bajarte en B (punto sugerido)')
+
+    mkdirSync(screenshots, { recursive: true })
+    await page.screenshot({ path: `${screenshots}/trip-bar-${info.project.name}.png` })
+
+    await at(north(680)) // 20 m before B
+    await expect(bar(page)).toContainText(/Prepárate: B a ~\d+ m|Bájate aquí \(B\)/)
+    await at(north(710)) // first metres of the final walk
+    await expect(bar(page)).toContainText('Bájate aquí (B)')
+    await at(north(760))
+    await expect(bar(page)).toContainText('Camina a tu destino')
+    await at(DESTINATION)
+    await expect(bar(page)).toContainText('Llegaste a tu destino')
+
+    await page.getByRole('button', { name: 'Finalizar viaje' }).click()
+    await expect(bar(page)).toHaveCount(0)
+    const selected = page.locator('#alternativas').getByRole('button', { name: /^Ruta A1/, pressed: true })
+    await expect(selected).toBeVisible()
+    await expect(selected).toBeFocused()
+    await expect(dot(page)).toHaveCount(1)
+  })
+
+  test('no_location_requests_leave_the_device', async ({ page, context }) => {
+    await plan(page)
+    const before = apiRequests.length
+    await page.getByRole('button', { name: 'Iniciar viaje' }).first().click()
+    await expect(bar(page)).toBeVisible()
+    for (const p of [A, north(400), B, DESTINATION]) {
+      await context.setGeolocation({ latitude: p.lat, longitude: p.lon, accuracy: 10 })
+      await page.waitForTimeout(150)
+    }
+    await expect(bar(page)).toContainText('Llegaste a tu destino')
+    await page.getByRole('button', { name: 'Finalizar viaje' }).click()
+    await expect(bar(page)).toHaveCount(0)
+    expect(apiRequests.slice(before)).toEqual([])
+    const stored = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))
+    expect(stored).not.toContain(String(A.lat).slice(0, 8))
+    // The isolatedNetwork fixture also fails the test on any request outside the allowed origins.
+  })
+})
+
+test.describe('without location permission', () => {
+  test.use({ permissions: [] })
+
+  test('location_denied_keeps_app_working', async ({ page }) => {
+    await plan(page)
+    await expect(dot(page)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Ubicación bloqueada/ })).toBeVisible()
+    await expect(page.locator('.leaflet-container')).toHaveCount(1)
+    await expect(page.locator('.leaflet-overlay-pane path.planner-leg')).toHaveCount(3)
+  })
+})
