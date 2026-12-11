@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { registerPwa } from './register'
 
-function stubWorkerContainer(register: (url: string, options: RegistrationOptions) => Promise<unknown>) {
-  const container = { register: vi.fn(register) }
+function stubWorkerContainer(register: (url: string, options: RegistrationOptions) => Promise<unknown>, scope = 'https://rutas.example/') {
+  const container = Object.assign(new EventTarget(), { register: vi.fn(register), getRegistration: vi.fn(async () => ({ scope })) })
   vi.stubGlobal('navigator', { ...navigator, serviceWorker: container })
   return container
 }
@@ -56,5 +56,17 @@ describe('registerPwa', () => {
     stubWorkerContainer(async () => { throw new Error('denied') })
     await expect(registerPwa()).resolves.toBeUndefined()
     expect(warn).toHaveBeenCalled()
+  })
+
+  it('tells the waiting worker which deployment this page belongs to', async () => {
+    vi.stubEnv('PROD', true)
+    vi.stubEnv('BASE_URL', '/piloto/')
+    const container = stubWorkerContainer(async () => ({}), 'https://rutas.example/piloto/')
+    await registerPwa()
+    const channel = new MessageChannel()
+    const reply = new Promise(resolve => { channel.port1.onmessage = event => resolve(event.data) })
+    container.dispatchEvent(new MessageEvent('message', { data: { type: 'WHICH_SCOPE' }, ports: [channel.port2] }))
+    await expect(reply).resolves.toEqual({ type: 'SCOPE', scope: 'https://rutas.example/piloto/' })
+    channel.port1.close()
   })
 })
