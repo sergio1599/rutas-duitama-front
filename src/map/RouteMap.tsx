@@ -10,7 +10,7 @@ import { FollowCamera, InitialCentering, LocationControl } from './LocationContr
 import type { Follow } from './LocationControls'
 import { PlannerLayers } from './PlannerLayers'
 import type { PlannerOverlay } from './PlannerLayers'
-import type { Point } from '../planner/types'
+import type { Endpoint, Point } from '../planner/types'
 import { TileLayerStatus } from './TileLayerStatus'
 import type { Basemap, MapAppearance } from './config'
 import styles from '../components/RouteViewport.module.css'
@@ -40,7 +40,7 @@ function DesktopWheelZoom() {
   return null
 }
 
-export function RouteMap({ route, plannerOverlay, onPick = () => {}, basemap, appearance, location, follow = null }: { route: HistoricalRoute | null; basemap: Basemap; appearance: MapAppearance; plannerOverlay?: PlannerOverlay; onPick?: (point: Point) => void; location?: LiveLocation; follow?: Follow | null }): ReactElement {
+export function RouteMap({ route, plannerOverlay, onPick = () => {}, onAssign, basemap, appearance, location, follow = null }: { route: HistoricalRoute | null; basemap: Basemap; appearance: MapAppearance; plannerOverlay?: PlannerOverlay; onPick?: (point: Point) => void; onAssign?: (endpoint: Endpoint, point: Point) => void; location?: LiveLocation; follow?: Follow | null }): ReactElement {
   const [fitRequest, setFitRequest] = useState(0)
   const inTrip = follow !== null
   const wasInTrip = useRef(inTrip)
@@ -78,7 +78,7 @@ export function RouteMap({ route, plannerOverlay, onPick = () => {}, basemap, ap
       <DesktopWheelZoom />
       <TileLayerStatus key={`${appearance}:${basemap.url}`} basemap={basemap} />
       {!plannerOverlay && positions && <Polyline className={family ? `historical-line operator-line-${family}` : 'historical-line'} positions={positions} pathOptions={{ weight: 5, opacity: 1 }} />}
-      {plannerOverlay && <PlannerLayers overlay={plannerOverlay} onPick={onPick} />}
+      {plannerOverlay && <PlannerLayers overlay={plannerOverlay} onPick={onPick} onAssign={onAssign} />}
       {plannerOverlay?.picking && <MapPickControl picking={plannerOverlay.picking} onPick={onPick} />}
       {location?.fix && <LiveLocationLayer fix={location.fix} />}
       {!plannerOverlay?.picking && <RecenterMapControl hasRoute={!!positions} onFit={() => {

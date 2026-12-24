@@ -70,3 +70,5 @@
 .documents p { margin-bottom: .25rem; font-size: .875rem; }
 .documents time { font-weight: 650; }
 .documents a { font-size: .875rem; font-weight: 600; line-height: 1.45; }
+
+.serviceInformation { color: var(--muted); font-size: .8125rem; margin: 0 0 .75rem; }

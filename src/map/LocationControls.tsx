@@ -11,7 +11,7 @@ export type Follow = { active: boolean; onChange: (active: boolean) => void }
 
 const centerZoom = 16
 const followZoom = 17
-const retryable: readonly LocationStatus[] = ['denied', 'error', 'idle']
+const retryable: readonly LocationStatus[] = ['denied', 'error', 'idle', 'slow']
 
 export function LocationControl({ location, follow }: { location: LiveLocation; follow: Follow | null }) {
   const map = useMap()

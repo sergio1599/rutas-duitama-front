@@ -11,11 +11,11 @@ function routeLabel(section: BusSection, t: Messages) {
   return t.results.routeLabel(section.route_code, operatorName(section), section.direction)
 }
 
-function SectionDetails({ section, t }: { section: BusSection; t: Messages }) {
+function SectionDetails({ section, t, markers }: { section: BusSection; t: Messages; markers: readonly [string, string] }) {
   return <div>
     <p><strong>{routeLabel(section, t)}</strong></p>
-    <p>{t.results.consultPoint(t.results.boardingSuggested)}</p>
-    <p>{t.results.consultPoint(t.results.alightingSuggested)}</p>
+    <p>{t.results.consultPoint(`${t.results.boardingSuggested} (${markers[0]})`)}</p>
+    <p>{t.results.consultPoint(`${t.results.alightingSuggested} (${markers[1]})`)}</p>
     <p>{t.results.sectionNote(section.boarding.gap_m.toFixed(1), section.alighting.gap_m.toFixed(1))}</p>
   </div>
 }
@@ -67,7 +67,8 @@ function JourneyCard({ option, selected, expanded, onToggle, onStartTrip }: {
       </ol>
       <details className={styles.stopDetails}>
         <summary>{t.results.stopDetails}</summary>
-        {sections.map(section => <SectionDetails key={section.pattern_id} section={section} t={t} />)}
+        {sections.map((section, index) => <SectionDetails key={section.pattern_id} section={section} t={t}
+          markers={option.kind === 'direct' ? ['A', 'B'] : index === 0 ? ['A', '1'] : ['2', 'B']} />)}
         <p>{t.results.walkNote}</p>
       </details>
       {selected && onStartTrip && <button type="button" className={styles.startTrip} onClick={onStartTrip}>{t.trip.start}</button>}

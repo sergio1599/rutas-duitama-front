@@ -153,3 +153,15 @@ button:disabled { cursor: default; }
 :root[data-theme=dark] :is([data-operator-family=B], .operator-line-B) { --operator-line: #6599ff; }
 :root[data-theme=dark] :is([data-operator-family=C], .operator-line-C) { --operator-line: #f5cf53; }
 .leaflet-overlay-pane :is(.operator-line-A, .operator-line-B, .operator-line-C) { stroke: var(--operator-line); }
+
+.planner-map-assign { display: grid; gap: .5rem; }
+.planner-map-assign button {
+  min-height: 2.75rem;
+  padding: .375rem .625rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font: inherit;
+  cursor: pointer;
+}

@@ -9,7 +9,7 @@ export type Action = {type:'label';endpoint:Endpoint;place:Place;label:string}|{
 function idle(s:PlannerState): PlannerState { return {status:'idle',origin:s.origin,destination:s.destination,requestId:s.requestId+1,selectedId:null} }
 export function plannerReducer(s:PlannerState,a:Action):PlannerState {
  switch(a.type) {
- case 'label': return s[a.endpoint].chosen === a.place ? {...s,[a.endpoint]:{...s[a.endpoint],text:a.label,chosen:{...a.place,label:a.label}}} : s
+ case 'label': return s[a.endpoint].chosen === a.place ? {...s,[a.endpoint]:{...s[a.endpoint],chosen:{...a.place,nearbyLabel:a.label}}} : s
  case 'edit': return {...idle(s),[a.endpoint]:{...empty(),text:a.text,requestId:s[a.endpoint].requestId+1,revision:s[a.endpoint].revision+1}}
  case 'choose': return {...idle(s),[a.endpoint]:{...empty(),text:a.place.label,chosen:a.place,requestId:s[a.endpoint].requestId+1,revision:s[a.endpoint].revision+1}}
  case 'swap': return {...idle(s),origin:{...s.destination,places:[],status:'idle',requestId:s.origin.requestId+1,revision:s.origin.revision+1},destination:{...s.origin,places:[],status:'idle',requestId:s.destination.requestId+1,revision:s.destination.revision+1}}

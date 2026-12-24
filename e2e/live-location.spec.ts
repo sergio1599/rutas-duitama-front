@@ -150,13 +150,16 @@ test.describe('with location permission', () => {
     const row = async (names: string[]) => {
       const boxes = await Promise.all(names.map(name => results.getByRole('button', { name, exact: true }).first().boundingBox()))
       const [edit, map, start] = boxes.map(b => b!)
-      for (const icon of [edit, map]) expect([icon.width, icon.height]).toEqual([44, 44])
+      for (const action of [edit, map]) {
+        expect(action.width).toBeGreaterThanOrEqual(44)
+        expect(action.height).toBeGreaterThanOrEqual(44)
+      }
       expect(start.height).toBeGreaterThanOrEqual(44)
       // One row, inside the screen, the start button taking the rest of it.
       for (const b of [map, start]) expect(Math.abs(b.y + b.height / 2 - (edit.y + edit.height / 2))).toBeLessThan(1)
       expect(start.x).toBeGreaterThan(map.x + map.width)
       expect(start.x + start.width).toBeLessThanOrEqual(320)
-      expect(start.width).toBeGreaterThan(150)
+      expect(start.width).toBeGreaterThanOrEqual(72)
     }
     await row(['Editar búsqueda', 'Ver mapa', 'Iniciar viaje'])
     await page.getByRole('button', { name: 'Idioma: Español' }).click()

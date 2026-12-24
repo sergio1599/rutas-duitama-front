@@ -5,6 +5,7 @@ import type { Endpoint, Place } from './types'
 import type { Planner } from './usePlanner'
 import styles from './Planner.module.css'
 import { useI18n } from '../i18n'
+import { placeLabel } from './placeLabel'
 type Props = {
  planner: Planner
  endpoint: Endpoint
@@ -40,7 +41,7 @@ export function PlaceInput({ planner, endpoint, picking, onPick, extraAction, ex
    {s.chosen && <span className={styles.confirmed}>{t.planner.placeChosen}</span>}
   </div>
   <input id={`planner-${endpoint}`} role="combobox" aria-autocomplete="list" aria-expanded={expanded} aria-controls={`planner-${endpoint}-list`} aria-activedescendant={expanded && active>=0 && active<s.places.length ? `planner-${endpoint}-option-${active}` : undefined}
-   placeholder={origin ? t.planner.originPlaceholder : t.planner.destinationPlaceholder} value={s.text} maxLength={120} autoComplete="off" onChange={e=>{setHighlight(null);setDismissedRevision(null);planner.edit(endpoint,e.target.value)}}
+   placeholder={origin ? t.planner.originPlaceholder : t.planner.destinationPlaceholder} value={s.chosen ? placeLabel(s.chosen, t) : s.text} maxLength={120} autoComplete="off" onChange={e=>{setHighlight(null);setDismissedRevision(null);planner.edit(endpoint,e.target.value)}}
    onFocus={()=>setDismissedRevision(null)}
    onKeyDown={e=>{
     if (e.key==='Escape') {setDismissedRevision(s.revision);setHighlight(null)}

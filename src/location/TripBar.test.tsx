@@ -52,6 +52,19 @@ const run = (journey: Alternative | TransferAlternative, ...fixes: Fix[]) =>
 const copy = (progress: TripProgress, journey: Alternative | TransferAlternative = direct) => tripCopy(journey, progress, es, 'es')
 const live = (overrides: Partial<LiveLocation> = {}): LiveLocation => ({ status: 'active', fix: fix(0, 0), retry: vi.fn(), ...overrides })
 
+it('lets a traveler open the route legs while GPS is taking too long', () => {
+  render(<TripBar journey={direct} progress={startProgress(direct)}
+    location={live({ status: 'slow', fix: null })} onFinish={vi.fn()} />)
+  expect(screen.getByRole('status')).toHaveTextContent('La señal GPS está tardando')
+  expect(screen.getByRole('button', { name: 'Reintentar' })).toBeEnabled()
+  fireEvent.click(screen.getByText('Ver tramos sin GPS'))
+  const details = screen.getByText('Ver tramos sin GPS').closest('details')!
+  expect(details).toHaveAttribute('open')
+  expect(details).toHaveTextContent('Caminata de entrada')
+  expect(details).toHaveTextContent('sentido 1')
+  expect(details).toHaveTextContent('Caminata de salida')
+})
+
 describe('tripCopy', () => {
   it('shows walk to A, then wait at A, then remaining to B', () => {
     const walking = copy(run(direct, fix(0, 0)))

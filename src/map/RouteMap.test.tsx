@@ -72,6 +72,25 @@ it('fits the route again, reacts to resizing and disconnects its observer', () =
   expect(observers[0].disconnect).toHaveBeenCalledOnce()
 })
 
+it.each([
+  ['origin', 'origen'],
+  ['destination', 'destino'],
+] as const)('confirms the map center once when picking %s and still accepts a map click', (picking, label) => {
+  const onPick = vi.fn()
+  render(<RouteViewport route={null} plannerOverlay={{
+    origin: null, destination: null, alternative: null, picking,
+  }} onPick={onPick} />)
+  const center = { lat: 5.83, lng: -73.02 }
+  act(() => map!.setView(center, 16))
+
+  fireEvent.click(screen.getByRole('button', { name: `Confirmar centro del mapa como ${label}` }), { clientX: 550, clientY: 30 })
+  expect(onPick.mock.calls).toEqual([[{ lat: center.lat, lon: center.lng }]])
+
+  fireEvent.click(map!.getContainer(), { clientX: 150, clientY: 150 })
+  expect(onPick).toHaveBeenCalledTimes(2)
+  expect(onPick.mock.lastCall?.[0]).not.toEqual({ lat: center.lat, lon: center.lng })
+})
+
 it('keeps the line and attribution after tile failure and recovers on a successful batch', () => {
   render(<RouteViewport route={route} />)
   const [tiles] = tileLayers()

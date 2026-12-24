@@ -305,3 +305,60 @@ test('shows a compact journey with themed Leaflet controls at narrow widths', as
   mkdirSync(screenshots, { recursive: true })
   await page.screenshot({ path: `${screenshots}/refresh-${mobile ? 'mobile-dark' : 'desktop-light'}.png`, fullPage: true })
 })
+
+
+test('a map gesture leaves endpoints unchanged until assigning a provisional point', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ hasTouch: true, viewport: { width: 375, height: 667 }, locale: 'es-CO', serviceWorkers: 'block' })
+  await context.route('https://api.planner.test/**/places/reverse', route => route.fulfill({
+    json: { schema_version: 1, label: 'Calle ejemplo', approximate: true },
+  }))
+  await context.route('https://tiles.a3.test/**', route => route.abort())
+  try {
+    const page = await context.newPage()
+    await page.goto(baseURL!)
+    const map = page.locator('.leaflet-container')
+    const box = (await map.boundingBox())!
+    await page.mouse.move(box.x + 100, box.y + 100)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 140, box.y + 125, { steps: 6 })
+    await page.mouse.up()
+    const popup = page.locator('.planner-map-assign')
+    await expect(popup).toHaveCount(0)
+    await map.tap({ position: { x: 135, y: 100 } })
+    await expect(popup).toBeVisible()
+    await expect(page.getByRole('combobox', { name: 'Destino', exact: true })).toHaveValue('')
+    await popup.getByRole('button', { name: 'Elegir destino en el mapa' }).tap()
+    await expect(page.getByRole('combobox', { name: 'Destino', exact: true })).toHaveValue('Cerca de Calle ejemplo (aprox.)')
+    await expect(popup).toHaveCount(0)
+
+    for (const endpoint of ['origen', 'destino']) {
+      await page.getByRole('button', { name: `Elegir ${endpoint} en el mapa`, exact: true }).tap()
+      await expect(map.locator('svg[viewBox="0 0 32 32"]')).toBeVisible()
+      await map.press('ArrowRight')
+      await page.getByRole('button', { name: `Confirmar centro del mapa como ${endpoint}` }).tap()
+      await expect(map.locator('svg[viewBox="0 0 32 32"]')).toHaveCount(0)
+      await expect(popup).toHaveCount(0)
+    }
+  } finally {
+    await context.close()
+  }
+})
+
+test('editing at 375 x 667 preserves the endpoints and keeps search reachable', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 })
+  await page.goto('./')
+  await choosePlaces(page)
+  await plan(page)
+  await page.getByRole('button', { name: 'Ver mapa', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Ver alternativas', exact: true })).toContainText(/A1/)
+  await page.getByRole('button', { name: 'Ver alternativas', exact: true }).click()
+  await page.getByRole('button', { name: 'Editar búsqueda', exact: true }).click()
+  await expect(page.getByRole('combobox', { name: 'Origen', exact: true })).toHaveValue('Origen ejemplo')
+  await expect(page.getByRole('combobox', { name: 'Destino', exact: true })).toHaveValue('Destino ejemplo')
+  await expect(page.locator('.leaflet-container')).toBeHidden()
+  await page.setViewportSize({ width: 375, height: 415 })
+  const search = page.getByRole('button', { name: 'Buscar viajes', exact: true })
+  await expect(search).toBeInViewport()
+  await search.click()
+  await expect(page.getByRole('region', { name: 'Resultados del viaje' })).toBeVisible()
+})
