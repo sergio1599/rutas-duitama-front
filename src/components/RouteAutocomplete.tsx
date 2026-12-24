@@ -1,16 +1,17 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import styles from '../App.module.css'
 import { useI18n } from '../i18n'
 
 type Option = { value: string; label: string; search?: string }
 const normalize = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
 
-export function RouteAutocomplete({ id, options, value, onSelect }: {
-  id: string; options: Option[]; value: string; onSelect: (value: string) => void
+export function RouteAutocomplete({ id, options, value, onSelect, quickFilter }: {
+  id: string; options: Option[]; value: string; onSelect: (value: string) => void; quickFilter?: string
 }) {
   const { t } = useI18n()
   const [query, setQuery] = useState<string | null>(null)
   const [active, setActive] = useState(-1)
+  const input = useRef<HTMLInputElement>(null)
   const open = query !== null
   const matches = options.filter(option => normalize(option.search ?? option.label).includes(normalize(query ?? '')))
   const selected = options.find(option => option.value === value)
@@ -18,7 +19,7 @@ export function RouteAutocomplete({ id, options, value, onSelect }: {
   function choose(option: Option) { onSelect(option.value); close() }
 
   return <div className={styles.routeAutocomplete}>
-    <input id={id} role="combobox" aria-autocomplete="list" aria-expanded={open}
+    <input ref={input} id={id} role="combobox" aria-autocomplete="list" aria-expanded={open}
       aria-controls={open ? id + '-options' : undefined}
       aria-activedescendant={open && matches[active] ? id + '-option-' + active : undefined}
       autoComplete="off" value={query || (query === null ? selected?.label ?? '' : '')}
@@ -47,6 +48,11 @@ export function RouteAutocomplete({ id, options, value, onSelect }: {
           choose(matches[active] ?? matches.find(option => normalize(option.value) === normalize(query)) ?? matches[0])
         }
       }} />
+    {quickFilter && !open && <button type="button" className={styles.catalogShortcut} onClick={() => {
+      input.current?.focus()
+      setQuery(quickFilter)
+      setActive(-1)
+    }}>{quickFilter}</button>}
     {open && <div className={styles.routeSuggestions}>
       <ul id={id + '-options'} role="listbox" aria-labelledby={id}>
         {matches.map((option, index) => <li key={option.value} id={id + '-option-' + index}

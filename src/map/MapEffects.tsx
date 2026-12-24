@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
+import { DomEvent } from 'leaflet'
 import { useMap } from 'react-leaflet'
 import type { LatLng } from '../data/types'
 import type { Endpoint, Point } from '../planner/types'
@@ -48,16 +49,28 @@ export function MapEffects({ positions, fitRequest }: { positions: readonly LatL
   return null
 }
 
+function isolateMapPickControl(element: HTMLDivElement | null) {
+  if (!element) return
+  DomEvent.disableClickPropagation(element)
+  DomEvent.disableScrollPropagation(element)
+  return () => { DomEvent.off(element) }
+}
+
 export function MapPickControl({ picking, onPick }: { picking: Endpoint; onPick: (point: Point) => void }) {
   const map = useMap()
   const { t } = useI18n()
-  return <div className="planner-map-pick leaflet-top leaflet-right">
-    <div className="leaflet-control" onPointerDown={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}>
-      <button type="button" onClick={event => {
-        event.stopPropagation()
-        const center = map.getCenter()
-        onPick({ lat: center.lat, lon: center.lng })
-      }}>{picking === 'origin' ? t.map.confirmOrigin : t.map.confirmDestination}</button>
+  return <>
+    <svg className={styles.pickReticle} aria-hidden="true" viewBox="0 0 32 32">
+      <path d="M16 2v8m0 12v8M2 16h8m12 0h8" />
+      <circle cx="16" cy="16" r="8" />
+    </svg>
+    <div className="planner-map-pick leaflet-top leaflet-right">
+      <div className="leaflet-control" ref={isolateMapPickControl}>
+        <button type="button" onClick={() => {
+          const center = map.getCenter()
+          onPick({ lat: center.lat, lon: center.lng })
+        }}>{picking === 'origin' ? t.map.confirmOrigin : t.map.confirmDestination}</button>
+      </div>
     </div>
-  </div>
+  </>
 }

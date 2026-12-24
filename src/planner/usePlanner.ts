@@ -18,7 +18,7 @@ export function usePlanner() {
   delete pendingLabels.current[endpoint]
   const controller = new AbortController(); requests.current[endpoint] = controller
   void reversePlace(place.point,controller.signal).then(result=>{
-   if (!controller.signal.aborted && result.label) dispatch({type:'label',endpoint,place,label:messages().planner.near(result.label)})
+   if (!controller.signal.aborted && result.label) dispatch({type:'label',endpoint,place,label:result.label})
   }).catch(()=>{ /* A descriptive label is optional; keep the selected point. */ })
  }
  const lookup = useRef(lookupLabel); lookup.current = lookupLabel

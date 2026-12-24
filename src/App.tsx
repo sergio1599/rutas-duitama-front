@@ -5,15 +5,19 @@ import { RouteAutocomplete } from './components/RouteAutocomplete'
 import { RouteDetails } from './components/RouteDetails'
 import { RouteViewport } from './components/RouteViewport'
 import { initialRoute, routeCodes, sourceLabel } from './data/catalog'
+import { useCatalogNavigation } from './hooks/useCatalogNavigation'
+import { useRouteFavorites } from './hooks/useRouteFavorites'
 import { useHistoricalCatalog } from './hooks/useHistoricalCatalog'
 import { useHistoricalRoute } from './hooks/useHistoricalRoute'
 import { useI18n } from './i18n'
 import { LanguageSwitcher } from './components/LanguageSwitcher'
 import styles from './App.module.css'
 import { useThemePreference } from './hooks/useThemePreference'
+import { placeLabel } from './planner/placeLabel'
 import { usePlanner } from './planner/usePlanner'
 import { JourneyForm } from './planner/JourneyForm'
 import { JourneyResults } from './planner/JourneyResults'
+import { operatorName } from './data/routeOperators'
 import { optionJourney } from './planner/types'
 import type { Endpoint } from './planner/types'
 import { PwaInstallButton, PwaStatus } from './pwa/PwaControls'
@@ -35,7 +39,8 @@ type AppProps = { pwaRegistration?: Promise<ServiceWorkerRegistration | undefine
 
 export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
   const pwa = usePwa(pwaRegistration)
-  const [mode, setMode] = useState<'explore'|'plan'>('plan')
+  const { mode, selectedId, navigate } = useCatalogNavigation()
+  const { favorites, toggle: toggleFavorite } = useRouteFavorites()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
   const theme = useThemePreference()
@@ -43,14 +48,17 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
   const nextTheme = themeIcons[nextAppearance]
   const { t } = useI18n()
   const planner = usePlanner()
-  const [editingRequest, setEditingRequest] = useState<number | null>(null)
+  const [editingSearch, setEditingSearch] = useState(false)
   const viewport = useRef<HTMLDivElement>(null)
   const [picking, setPicking] = useState<Endpoint | null>(null)
   const [mapOnly, setMapOnly] = useState(false)
   const [routeDetailsOpen, setRouteDetailsOpen] = useState(false)
   const selected = planner.state.status === 'ready' ? planner.state.result.alternatives.find(item => optionJourney(item).id === planner.state.selectedId) : undefined
   const alternative = selected ? optionJourney(selected) : null
-  const summary = alternative && editingRequest !== planner.state.requestId
+  const firstBus = alternative && ('first' in alternative ? alternative.first : alternative)
+  const firstRouteLabel = firstBus && (alternative && 'second' in alternative ? [firstBus, alternative.second] : [firstBus])
+    .map(bus => t.results.routeLabel(bus.route_code, operatorName(bus), bus.direction)).join(' → ')
+  const summary = alternative && !editingSearch
   // High accuracy follows the trip one render later: the trip needs the location and the location
   // the trip, so the flag lives in its own state.
   const [tracking, setTracking] = useState(false)
@@ -87,15 +95,17 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
   }, [tripBarShown])
 
   function openPlanner() {
+    setPicking(null)
+    setEditingSearch(false)
     setMenuOpen(false)
     setMapOnly(false)
-    setMode('plan')
+    navigate('plan')
   }
 
   function editSearch() {
     trip.finish()
     setMapOnly(false)
-    setEditingRequest(planner.state.requestId)
+    setEditingSearch(true)
     requestAnimationFrame(() => document.getElementById('planner-origin')?.focus())
   }
   function stopPicking() {
@@ -105,8 +115,8 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
 
   const catalogLoad = useHistoricalCatalog()
   const catalog = catalogLoad.state.status === 'ready' ? catalogLoad.state.catalog : null
-  const [selectedId, setSelectedId] = useState<string | null>(null)
   const entry = catalog ? catalog.routes.find(item => item.id === selectedId) ?? initialRoute(catalog) : null
+  const favoriteEntries = catalog?.routes.filter(item => favorites.includes(item.id)) ?? []
   const { state, retry } = useHistoricalRoute(entry)
   const route = state.status === 'ready' ? state.route : null
   const statusMessage = catalogLoad.state.status === 'loading' ? t.app.loadingCatalog
@@ -163,7 +173,8 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
               setPicking(null)
               setMapOnly(false)
               setRouteDetailsOpen(false)
-              setMode('explore')
+              setEditingSearch(false)
+              navigate('explore', entry?.id ?? null)
             }}>
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
                 <path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15" />
@@ -200,13 +211,13 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
             {t.app.notice}
           </p>
         </div>
-        <div className={styles.layout} data-mode={mode} data-map-only={mapOnly || !!picking} data-show-results={!!summary} data-route-details={routeDetailsOpen} data-planner-status={planner.state.status} data-trip={tripBarShown}>
+        <div className={styles.layout} data-mode={mode} data-map-only={mapOnly || !!picking} data-show-results={!!summary} data-route-details={routeDetailsOpen} data-planner-status={planner.state.status} data-trip={tripBarShown} data-editing={editingSearch}>
           <section className={styles.selection} aria-labelledby="selection-heading" hidden={mode!=='explore'}>
             <h2 id="selection-heading">{t.app.selectionHeading}</h2>
             {catalog && entry && <div className={styles.controls}>
               <div>
                 <label htmlFor="route-code">{t.app.routeCode}</label>
-                <RouteAutocomplete id="route-code" value={entry.route_code}
+                <RouteAutocomplete id="route-code" value={entry.route_code} quickFilter="Terminal"
                   options={routeCodes(catalog).map(code => ({
                     value: code, label: code,
                     search: [code, ...catalog.routes.filter(item => item.route_code === code)
@@ -214,7 +225,7 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
                   }))}
                   onSelect={code => {
                     const first = catalog.routes.find(item => item.route_code === code)
-                    if (first && code !== entry.route_code) setSelectedId(first.id)
+                    if (first && code !== entry.route_code) navigate('explore', first.id)
                   }} />
               </div>
               <div>
@@ -223,8 +234,24 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
                   options={catalog.routes.filter(item => item.route_code === entry.route_code).map(item => ({
                     value: item.id, label: `${item.id} · ${sourceLabel(item.from)} → ${sourceLabel(item.to)}`,
                   }))}
-                  onSelect={setSelectedId} />
+                  onSelect={id => navigate('explore', id)} />
               </div>
+            </div>}
+            {entry && <div className={styles.catalogFavorites}>
+              <Button type="button" size="2" variant="soft" aria-pressed={favorites.includes(entry.id)}
+                onClick={() => toggleFavorite(entry.id)}>
+                {favorites.includes(entry.id) ? t.catalog.removeFavorite : t.catalog.addFavorite}
+              </Button>
+              {favoriteEntries.length > 0 && <details>
+                <summary>{t.catalog.favorites}</summary>
+                <ul>
+                  {favoriteEntries.map(item => <li key={item.id}>
+                    <Button type="button" size="2" variant="ghost" onClick={() => navigate('explore', item.id)}>
+                      {item.id} · {sourceLabel(item.from)} → {sourceLabel(item.to)}
+                    </Button>
+                  </li>)}
+                </ul>
+              </details>}
             </div>}
             <p className={styles.loadStatus} role="status" aria-live="polite" aria-atomic="true">{statusMessage}</p>
             {(catalogLoad.state.status === 'error' || state.status === 'error') && (
@@ -241,11 +268,11 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
                   <Button type="button" size="2" variant="soft" onClick={editSearch}>{t.app.editSearch}</Button>
                 </div>
                 <dl className={styles.summaryPlaces}>
-                  <div><dt>{t.app.origin}</dt><dd>{planner.state.origin.chosen?.label}</dd></div>
-                  <div><dt>{t.app.destination}</dt><dd>{planner.state.destination.chosen?.label}</dd></div>
+                  <div><dt>{t.app.origin}</dt><dd>{planner.state.origin.chosen && placeLabel(planner.state.origin.chosen, t)}</dd></div>
+                  <div><dt>{t.app.destination}</dt><dd>{planner.state.destination.chosen && placeLabel(planner.state.destination.chosen, t)}</dd></div>
                 </dl>
               </section>
-            ) : <JourneyForm planner={planner} online={pwa.online} picking={picking} onPick={endpoint => {
+            ) : <JourneyForm onSearch={() => setEditingSearch(false)} planner={planner} online={pwa.online} picking={picking} onPick={endpoint => {
               if (!endpoint) {
                 stopPicking()
                 return
@@ -260,6 +287,9 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
               if (!picking) return
               planner.choose(picking, { id: `map-${picking}`, label: t.app.mapPoint, point })
               stopPicking()
+            }} onAssign={tripBarShown || planner.state.status === 'loading' ? undefined : (endpoint, point) => {
+              planner.choose(endpoint, { id: `map-${endpoint}`, label: t.app.mapPoint, point })
+              document.getElementById(`planner-${endpoint}`)?.focus({ preventScroll: true })
             }} location={live} follow={trip.active ? { active: following, onChange: setFollowing } : null} />
           </div>
           {tripBar.shown && <div className={styles.tripPanel}>
@@ -268,17 +298,16 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
           </div>}
           {mode === 'plan' && !tripBar.shown && <div className={styles.results} id="alternativas" tabIndex={-1}>
             {summary && <div className={styles.sheetActions}>
-              <button type="button" className={`${styles.mobileAction} ${styles.iconAction}`} onClick={editSearch}
+              <button type="button" className={`${styles.mobileAction} ${styles.secondarySheetAction}`} onClick={editSearch}
                 aria-label={t.app.editSearch} title={t.app.editSearch}>
-                <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" />
-                </svg>
+                {t.app.editSearch}
               </button>
-              <button type="button" className={`${styles.mobileAction} ${styles.iconAction}`} onClick={() => setMapOnly(true)}
+              <button type="button" className={`${styles.mobileAction} ${styles.secondarySheetAction}`} onClick={() => {
+                  setMapOnly(true)
+                  requestAnimationFrame(() => viewport.current?.querySelector<HTMLElement>('.leaflet-container')?.focus({ preventScroll: true }))
+                }}
                 aria-label={t.app.viewMap} title={t.app.viewMap}>
-                <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4Z" /><path d="M9 4v13.5M15 6.5V20" />
-                </svg>
+                {t.app.viewMap}
               </button>
               <button type="button" className={`${styles.mobileAction} ${styles.startAction}`} onClick={startTrip}>{t.trip.start}</button>
             </div>}
@@ -290,10 +319,15 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
               <RouteDetails entry={entry} route={route} />
             </div>
           )}
-          {(picking || mapOnly) && !trip.active && <button type="button" className={`${styles.mobileAction} ${styles.returnToPanel}`} onClick={() => {
+          {(picking || mapOnly) && !trip.active && <button type="button" className={`${styles.mobileAction} ${styles.returnToPanel}`}
+            aria-label={picking ? t.app.cancelMapPick : t.app.viewAlternatives} onClick={() => {
             if (picking) stopPicking()
+            else requestAnimationFrame(() => document.querySelector<HTMLElement>('#alternativas [aria-pressed=true]')?.focus({ preventScroll: true }))
             setMapOnly(false)
-          }}>{picking ? t.app.cancelMapPick : t.app.viewAlternatives}</button>}
+          }}>
+            {mapOnly && !picking && firstRouteLabel && <span className={styles.returnRoute}>{firstRouteLabel}</span>}
+            {picking ? t.app.cancelMapPick : t.app.viewAlternatives}
+          </button>}
         </div>
       </main>
       <footer className={styles.footer}>

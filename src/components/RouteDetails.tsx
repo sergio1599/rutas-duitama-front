@@ -25,6 +25,7 @@ export function RouteDetails({ entry, route: loadedRoute }: { entry: CatalogEntr
       </div>
       <p className={styles.operator}>{operatorName(entry)}</p>
       <p className={styles.direction}>{from} → {to}</p>
+      <p className={styles.serviceInformation}>{t.details.serviceInformation}</p>
       <dl className={styles.facts}>
         <dt>{t.details.recordDate}</dt>
         <dd>{sourceTimestamp ? <time dateTime={sourceTimestamp}>{extractionDate}</time> : extractionDate}</dd>

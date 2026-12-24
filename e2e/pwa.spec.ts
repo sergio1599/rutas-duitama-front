@@ -103,6 +103,14 @@ test('reopens offline after the first online load and shows a route never opened
   await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(1)
   // Catalog, manifest and the unopened GeoJSON pass the app's SHA256 checks straight from Cache Storage.
   expect(dataResponses.map(response => response.url.split('/data/catalog/')[1])).toEqual(expect.arrayContaining(['manifest.json', 'catalog.json', 'A10-2-candidate.geojson']))
+  for (const id of ['A1-1', 'A1-2', 'B7-1', 'B7-2']) {
+    await page.goto(`./?ruta=${id}`)
+    await expect(page.getByText(`Recorrido ${id} disponible`)).toBeVisible()
+    await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(1)
+    expect(dataResponses).toContainEqual(expect.objectContaining({
+      url: expect.stringContaining(`/data/catalog/${id}-candidate.geojson`), fromWorker: true,
+    }))
+  }
   expect(dataResponses.filter(response => !response.fromWorker)).toEqual([])
   await expect(page.locator('.leaflet-control-attribution').getByRole('link', { name: /OpenStreetMap/ })).toBeVisible()
 })

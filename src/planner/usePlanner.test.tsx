@@ -3,14 +3,20 @@ import { afterEach, expect, it, vi } from 'vitest'
 import examples from '../../docs/contracts/direct-planner-v1/examples.json'
 import { directOptions } from '../test/journeyFixtures'
 import { usePlanner } from './usePlanner'
+import { placeLabel } from './placeLabel'
+import { en } from '../i18n/messages/en'
+import { es } from '../i18n/messages/es'
 const options = directOptions()
 afterEach(() => vi.unstubAllGlobals())
 it('labels a map point approximately while preserving its chosen coordinates and journey state', async () => {
  vi.stubGlobal('fetch',async()=>new Response(JSON.stringify({schema_version:1,label:'Calle ejemplo',approximate:true})))
  const {result}=renderHook(()=>usePlanner())
  act(()=>result.current.choose('origin',{id:'map-origin',label:'Punto seleccionado',point:examples.direct_request.origin}))
- await waitFor(()=>expect(result.current.state.origin.text).toBe('Cerca de Calle ejemplo (aprox.)'))
- expect(result.current.state.origin.chosen?.point).toEqual(examples.direct_request.origin)
+ await waitFor(()=>expect(result.current.state.origin.chosen?.nearbyLabel).toBe('Calle ejemplo'))
+ const point = result.current.state.origin.chosen!
+ expect(point.point).toEqual(examples.direct_request.origin)
+ expect(placeLabel(point, es)).toBe('Cerca de Calle ejemplo (aprox.)')
+ expect(placeLabel(point, en)).toBe('Near Calle ejemplo (approx.)')
 })
 it('reverse failure keeps map selection usable and late reverse never overwrites edited text', async () => {
  let respond!:(r:Response)=>void
@@ -124,7 +130,7 @@ it('skips the reverse label offline and fetches it once the connection returns',
   expect(result.current.state.origin.text).toBe('Punto seleccionado')
   onLine.mockReturnValue(true)
   await act(async()=>{window.dispatchEvent(new Event('online'))})
-  await waitFor(()=>expect(result.current.state.origin.text).toBe('Cerca de Calle ejemplo (aprox.)'))
+  await waitFor(()=>expect(result.current.state.origin.chosen?.nearbyLabel).toBe('Calle ejemplo'))
   expect(fetch).toHaveBeenCalledTimes(1)
   expect(result.current.state.origin.chosen?.point).toEqual(examples.direct_request.origin)
  } finally { onLine.mockRestore() }

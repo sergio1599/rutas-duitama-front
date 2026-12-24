@@ -61,6 +61,25 @@ describe('useLiveLocation', () => {
     expect(result.current.fix).toEqual({ lat: 5.8, lon: -73.0, accuracy: 12, timestamp: 1000 })
   })
 
+  it('offers recovery after a long wait and accepts a fix after retry', () => {
+    vi.useFakeTimers()
+    try {
+      const { calls, clearWatch } = setup()
+      const { result, unmount } = renderHook(() => useLiveLocation({ highAccuracy: true }))
+      act(() => vi.advanceTimersByTime(12000))
+      expect(result.current.status).toBe('slow')
+      act(() => result.current.retry())
+      expect(result.current.status).toBe('locating')
+      expect(clearWatch).toHaveBeenCalledWith(1)
+      act(() => calls[1].ok(position(5.8, -73.0)))
+      act(() => vi.advanceTimersByTime(12000))
+      expect(result.current.status).toBe('active')
+      unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('watches when the permission query fails', async () => {
     const { watchPosition } = setup({ permission: 'reject' })
     renderHook(() => useLiveLocation({ highAccuracy: false }))

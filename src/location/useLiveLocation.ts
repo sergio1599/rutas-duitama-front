@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Fix } from './progress'
 
-export type LocationStatus = 'idle' | 'locating' | 'active' | 'denied' | 'unavailable' | 'error'
+export type LocationStatus = 'idle' | 'locating' | 'slow' | 'active' | 'denied' | 'unavailable' | 'error'
 export type LiveLocation = { status: LocationStatus; fix: Fix | null; retry: () => void }
 
 export function useLiveLocation({ highAccuracy }: { highAccuracy: boolean }): LiveLocation {
@@ -25,6 +25,9 @@ export function useLiveLocation({ highAccuracy }: { highAccuracy: boolean }): Li
     let cancelled = false
     let denied = false
     let watchId: number | null = null
+    const patienceTimer = window.setTimeout(() => {
+      setStatus(current => current === 'locating' ? 'slow' : current)
+    }, 12000)
 
     const stop = () => {
       if (watchId !== null) {
@@ -100,6 +103,7 @@ export function useLiveLocation({ highAccuracy }: { highAccuracy: boolean }): Li
 
     return () => {
       cancelled = true
+      window.clearTimeout(patienceTimer)
       stop()
       document.removeEventListener('visibilitychange', onVisibility)
     }

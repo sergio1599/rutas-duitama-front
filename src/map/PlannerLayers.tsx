@@ -1,6 +1,7 @@
+import { useState } from 'react'
 import { operatorFamily } from '../data/routeOperators'
 import { divIcon } from 'leaflet'
-import { Marker, Polyline, Tooltip, useMapEvents } from 'react-leaflet'
+import { Marker, Polyline, Tooltip, useMapEvents, Popup } from 'react-leaflet'
 import type { Alternative, Endpoint, Point, TransferAlternative } from '../planner/types'
 import { useI18n } from '../i18n'
 import type { Messages } from '../i18n'
@@ -46,14 +47,36 @@ function itinerary(alternative: Alternative | TransferAlternative, { map: t }: M
   }
 }
 
-export function PlannerLayers({ overlay, onPick }: { overlay: PlannerOverlay; onPick: (point: Point) => void }) {
+export function PlannerLayers({ overlay, onPick, onAssign }: {
+  overlay: PlannerOverlay; onPick: (point: Point) => void; onAssign?: (endpoint: Endpoint, point: Point) => void
+}) {
+  const [provisional, setProvisional] = useState<Point | null>(null)
   useMapEvents({ click: event => {
-    if (overlay.picking) onPick({ lat: event.latlng.lat, lon: event.latlng.lng })
+    const target = event.originalEvent?.target
+    if (target instanceof Element && target.closest('.leaflet-control, .leaflet-popup, [data-map-assign]')) return
+    const point = { lat: event.latlng.lat, lon: event.latlng.lng }
+    if (overlay.picking) {
+      setProvisional(null)
+      onPick(point)
+    } else if (onAssign && !overlay.alternative) {
+      setProvisional(point)
+    }
   } })
   const { t } = useI18n()
   const alternative = overlay.alternative
   const mapJourney = alternative ? itinerary(alternative, t) : null
   return <>
+    {provisional && !overlay.picking && !overlay.alternative && onAssign && <Popup
+      position={[provisional.lat, provisional.lon]} eventHandlers={{ remove: () => setProvisional(null) }}>
+      <div className="planner-map-assign">
+        {(['origin', 'destination'] as const).map(endpoint =>
+          <button key={endpoint} type="button" data-map-assign onClick={event => {
+            event.stopPropagation()
+            setProvisional(null)
+            onAssign(endpoint, provisional)
+          }}>{endpoint === 'origin' ? t.planner.pickOrigin : t.planner.pickDestination}</button>)}
+      </div>
+    </Popup>}
     {(['origin', 'destination'] as const).map(endpoint => {
       const point = overlay[endpoint]
       const label = endpoint === 'origin' ? t.map.originChosen : t.map.destinationChosen

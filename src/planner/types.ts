@@ -1,5 +1,5 @@
 export type Point = { lat: number; lon: number }
-export type Place = { id: string; label: string; point: Point }
+export type Place = { id: string; label: string; point: Point; nearbyLabel?: string }
 export type PlacesResult = { schema_version: 1; places: Place[] }
 export type DirectQuery = { origin: Point; destination: Point; max_walk_m: number }
 export type Position = { segment_index: number; fraction: number; distance_m: number; point: Point }

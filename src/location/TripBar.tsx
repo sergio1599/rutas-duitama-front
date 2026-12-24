@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
-import { operatorFamily } from '../data/routeOperators'
+import { operatorFamily, operatorName } from '../data/routeOperators'
 import { formatDistance, useI18n } from '../i18n'
 import type { Lang, Messages } from '../i18n'
 import type { Alternative, BusSection, TransferAlternative } from '../planner/types'
@@ -12,7 +12,7 @@ import styles from './TripBar.module.css'
 type Journey = Alternative | TransferAlternative
 export type TripCopy = { stage: string; headline: string; detail: string; announce: string; section: BusSection }
 
-const noLocation: readonly LocationStatus[] = ['denied', 'error', 'unavailable']
+const noLocation: readonly LocationStatus[] = ['denied', 'error', 'unavailable', 'slow']
 // Longest exit (--motion-fast, 160 ms) plus slack, for when no transitionend arrives (reduced motion, hidden tab).
 const exitFallbackMs = 250
 
@@ -132,7 +132,7 @@ export function TripBar({ journey, progress, location, onFinish, closing = false
       <p className={styles.stage}>{copy.stage}</p>
     </div>
     {needsLocation ? <div className={styles.needLocation}>
-      <p>{t.trip.needLocation}</p>
+      <p role="status">{location.status === 'slow' ? t.trip.slowLocation : t.trip.needLocation}</p>
       <button type="button" className={styles.retry} onClick={location.retry}>{t.trip.retry}</button>
     </div> : <>
       <p className={styles.headline}>{copy.headline}</p>
@@ -149,6 +149,17 @@ export function TripBar({ journey, progress, location, onFinish, closing = false
         </li>
       })}
     </ol>
+    {!location.fix && <details>
+      <summary>{t.trip.legsWithoutLocation}</summary>
+      <ol>
+        {journey.legs.map((leg, index) => {
+          const bus = leg.kind === 'bus' ? sectionAt(journey, index) : null
+          const label = bus ? t.results.routeLabel(bus.route_code, operatorName(bus), bus.direction)
+            : index === 0 ? t.results.walkIn : index === journey.legs.length - 1 ? t.results.walkOut : t.results.walkTransfer
+          return <li key={index}>{label} · {formatDistance(leg.distance_m, lang)}</li>
+        })}
+      </ol>
+    </details>}
     <button type="button" className={styles.finish} onClick={onFinish}>{t.trip.finish}</button>
     <p className={styles.announce} aria-live="polite" aria-atomic="true">{copy.announce}</p>
     <p className={styles.privacy}>{t.location.privacy}</p>

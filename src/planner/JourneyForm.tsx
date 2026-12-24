@@ -13,9 +13,10 @@ type Props = {
   onPick?: (endpoint: Endpoint | null) => void
   /** Offline: fields stay editable but no place or trip request is dispatched. */
   online?: boolean
+  onSearch?: () => void
 }
 
-export function JourneyForm({ planner, picking, onPick, online = true }: Props) {
+export function JourneyForm({ planner, picking, onPick, online = true, onSearch }: Props) {
   const { t } = useI18n()
   const [locationMessage, setLocationMessage] = useState('')
   const locationGeneration = useRef(0)
@@ -80,7 +81,7 @@ export function JourneyForm({ planner, picking, onPick, online = true }: Props) 
       <div className={styles.formActions}>
         {!online && <p id="planner-offline" className={styles.offlineNote}>{t.pwa.offlinePlanner}</p>}
         <Button type="button" className={styles.searchButton} aria-describedby={online ? undefined : 'planner-offline'}
-          disabled={!online || !origin.chosen || !destination.chosen || status === 'loading'} onClick={() => void planner.plan()}>
+          disabled={!online || !origin.chosen || !destination.chosen || status === 'loading'} onClick={() => { onSearch?.(); void planner.plan() }}>
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
             <circle cx="10.5" cy="10.5" r="5.5" />
             <path d="m15 15 4 4" />
