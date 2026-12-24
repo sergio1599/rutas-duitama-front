@@ -236,6 +236,13 @@ test.describe('without location permission', () => {
   test.use({ permissions: [] })
 
   test('location_denied_keeps_app_working', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true })
+      const query = navigator.permissions.query.bind(navigator.permissions)
+      navigator.permissions.query = descriptor => descriptor.name === 'geolocation'
+        ? Promise.resolve({ state: 'denied' } as PermissionStatus)
+        : query(descriptor)
+    })
     await plan(page)
     await expect(dot(page)).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^Ubicación bloqueada/ })).toBeVisible()
