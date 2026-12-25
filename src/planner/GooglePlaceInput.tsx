@@ -13,28 +13,35 @@ type Props = {
   placeholder: string
   selectedId?: string
   onEdit: (text: string) => void
-  onChoose: (place: Place) => void
-  onUnavailable: () => void
+  onChoose?: (place: Place) => void
+  onUnavailable?: () => void
 }
 
 export function GooglePlaceInput(props: Props) {
   const { lang, t } = useI18n()
   const latest = useRef(props)
   latest.current = props
+  const mapPointLabel = useRef(t.app.mapPoint)
+  mapPointLabel.current = t.app.mapPoint
   const selectionInProgress = useRef(false)
   const search = useRef<SearchWidget | null>(null)
   const details = useRef<DetailsWidget | null>(null)
   const [ready, setReady] = useState(false)
+  const [unavailable, setUnavailable] = useState(false)
   const [pending, setPending] = useState<string>()
   const [outside, setOutside] = useState(false)
   const displayedId = props.selectedId ?? pending
+  const unavailableHandler = useRef(() => {
+    setUnavailable(true)
+    latest.current.onUnavailable?.()
+  })
 
   useEffect(() => {
     let active = true
     void loadGooglePlaces().then(() => {
       if (active) setReady(true)
     }).catch(() => {
-      if (active) latest.current.onUnavailable()
+      if (active) unavailableHandler.current()
     })
     return () => { active = false }
   }, [])
@@ -60,7 +67,7 @@ export function GooglePlaceInput(props: Props) {
         setPending(id)
       })
     }
-    const fail = () => latest.current.onUnavailable()
+    const fail = unavailableHandler.current
     widget.addEventListener('input', edit)
     widget.addEventListener('gmp-select', select)
     widget.addEventListener('gmp-error', fail)
@@ -75,8 +82,13 @@ export function GooglePlaceInput(props: Props) {
     const widget = details.current
     if (!widget || !displayedId || !ready) return
     const id = displayedId
-    const fail = () => latest.current.onUnavailable()
+    const fail = () => {
+      window.clearTimeout(timeout)
+      unavailableHandler.current()
+    }
     function confirm() {
+      window.clearTimeout(timeout)
+      if (latest.current.selectedId) return
       const location = widget?.place?.location
       if (!location) { fail(); return }
       const point = { lat: location.lat(), lon: location.lng() }
@@ -85,9 +97,7 @@ export function GooglePlaceInput(props: Props) {
         setPending(undefined)
         return
       }
-      if (!latest.current.selectedId) {
-        latest.current.onChoose({ id: googlePlacePrefix + id, label: t.app.mapPoint, point })
-      }
+      latest.current.onChoose?.({ id: googlePlacePrefix + id, label: mapPointLabel.current, point })
       setPending(undefined)
     }
     widget.addEventListener('gmp-load', confirm, { once: true })
@@ -100,8 +110,9 @@ export function GooglePlaceInput(props: Props) {
       widget.removeEventListener('gmp-load', confirm)
       widget.removeEventListener('gmp-error', fail)
     }
-  }, [displayedId, ready, t.app.mapPoint])
+  }, [displayedId, ready])
 
+  if (unavailable) return <span>{t.app.mapPoint}</span>
   if (!ready) return <p className={styles.fieldMessage} role="status">{t.planner.searchingPlaces}</p>
   return <div className={styles.googlePlace}>
     {!props.selectedId && createElement('gmp-basic-place-autocomplete', {

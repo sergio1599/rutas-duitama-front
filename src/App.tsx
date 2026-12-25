@@ -14,6 +14,8 @@ import { LanguageSwitcher } from './components/LanguageSwitcher'
 import styles from './App.module.css'
 import { useThemePreference } from './hooks/useThemePreference'
 import { placeLabel } from './planner/placeLabel'
+import { GooglePlaceInput } from './planner/GooglePlaceInput'
+import { googlePlacePrefix } from './planner/googlePlaces'
 import { usePlanner } from './planner/usePlanner'
 import { JourneyForm } from './planner/JourneyForm'
 import { JourneyResults } from './planner/JourneyResults'
@@ -268,8 +270,17 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
                   <Button type="button" size="2" variant="soft" onClick={editSearch}>{t.app.editSearch}</Button>
                 </div>
                 <dl className={styles.summaryPlaces}>
-                  <div><dt>{t.app.origin}</dt><dd>{planner.state.origin.chosen && placeLabel(planner.state.origin.chosen, t)}</dd></div>
-                  <div><dt>{t.app.destination}</dt><dd>{planner.state.destination.chosen && placeLabel(planner.state.destination.chosen, t)}</dd></div>
+                  {(['origin', 'destination'] as const).map(endpoint => {
+                    const place = planner.state[endpoint].chosen
+                    const labelId = `trip-summary-${endpoint}`
+                    return <div key={endpoint}>
+                      <dt id={labelId}>{t.app[endpoint]}</dt>
+                      <dd>{place && (pwa.online && place.id.startsWith(googlePlacePrefix)
+                        ? <GooglePlaceInput key={place.id} labelId={labelId} placeholder=""
+                            selectedId={place.id.slice(googlePlacePrefix.length)} onEdit={editSearch} />
+                        : placeLabel(place, t))}</dd>
+                    </div>
+                  })}
                 </dl>
               </section>
             ) : <JourneyForm onSearch={() => setEditingSearch(false)} planner={planner} online={pwa.online} picking={picking} onPick={endpoint => {
