@@ -197,6 +197,9 @@ export function parsePlacesResult(input: unknown): PlacesResult {
 }
 export function apiUrl(path: string): string {
   try {
+    if (import.meta.env.DEV && import.meta.env.MODE === 'development' && !import.meta.env.VITE_API_BASE_URL) {
+      return `/api/v1/${path}`
+    }
     const base = new URL(import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/')
     if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password) invalid()
     base.pathname = base.pathname.replace(/\/?$/, '/')
