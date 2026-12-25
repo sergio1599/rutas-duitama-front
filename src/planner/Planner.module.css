@@ -149,6 +149,34 @@
   --gmp-mat-font-label-large: 650 .8125rem/1.25 var(--default-font-family);
   font-family: inherit;
 }
+.googleSelectedPlace > :global(gmp-place-button)::part(button) {
+  min-block-size: 2.75rem;
+  max-inline-size: 100%;
+  padding: .375rem .625rem;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font: var(--gmp-mat-font-label-large);
+  white-space: normal;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.googleSelectedPlace > :global(gmp-place-button)::part(button):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .googleSelectedPlace > :global(gmp-place-button)::part(button) {
+    transition: scale var(--motion-fast) var(--ease-out);
+  }
+  .googleSelectedPlace > :global(gmp-place-button)::part(button):active:not(:focus-visible) {
+    scale: .96;
+    transition-duration: 0ms;
+  }
+}
 .googlePlace > button { inline-size: fit-content; }
 
 .placeActions {
