@@ -7,6 +7,18 @@ vi.mock('./googlePlaces', () => ({
   loadGooglePlaces: async () => {},
 }))
 
+it('shows the resolved nearby address if the details card fails', async () => {
+  const { container, rerender } = render(<GooglePlaceInput labelId="origin" placeholder=""
+    selectedId="terminal" onEdit={vi.fn()} />)
+  await act(async () => {})
+  fireEvent(container.querySelector('gmp-advanced-place-details-compact')!, new Event('gmp-error'))
+
+  rerender(<GooglePlaceInput labelId="origin" placeholder="" selectedId="terminal"
+    fallbackLabel="Cerca de Calle 3 (aprox.)" onEdit={vi.fn()} />)
+  expect(screen.getByText('Cerca de Calle 3 (aprox.)')).toBeVisible()
+  expect(screen.queryByText('Punto seleccionado')).not.toBeInTheDocument()
+})
+
 it('keeps a loaded Google place visible in the trip summary beyond the request timeout', async () => {
   vi.useFakeTimers()
   const onEdit = vi.fn()

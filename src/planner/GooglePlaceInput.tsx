@@ -12,6 +12,7 @@ type Props = {
   labelId: string
   placeholder: string
   selectedId?: string
+  fallbackLabel?: string
   onEdit: (text: string) => void
   onChoose?: (place: Place) => void
   onUnavailable?: () => void
@@ -112,7 +113,7 @@ export function GooglePlaceInput(props: Props) {
     }
   }, [displayedId, ready])
 
-  if (unavailable) return <span>{t.app.mapPoint}</span>
+  if (unavailable) return <span>{props.fallbackLabel ?? t.app.mapPoint}</span>
   if (!ready) return <p className={styles.fieldMessage} role="status">{t.planner.searchingPlaces}</p>
   return <div className={styles.googlePlace}>
     {!props.selectedId && createElement('gmp-basic-place-autocomplete', {

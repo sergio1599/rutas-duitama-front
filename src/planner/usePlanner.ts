@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef } from 'react'
 import { planJourneyOptions, reversePlace, searchPlaces } from './client'
 import { initialPlannerState, plannerReducer } from './state'
 import { messages } from '../i18n'
+import { googlePlacePrefix } from './googlePlaces'
 import type { Endpoint, Place } from './types'
 export function usePlanner() {
  const [state,dispatch] = useReducer(plannerReducer,undefined,initialPlannerState)
@@ -34,7 +35,7 @@ export function usePlanner() {
  },[])
  const choose = (endpoint:Endpoint,place:Place) => {
   abort(endpoint);abort('journey');delete pendingLabels.current[endpoint];dispatch({type:'choose',endpoint,place})
-  if (place.id !== 'current-location' && !place.id.startsWith('map-')) return
+  if (place.id !== 'current-location' && !place.id.startsWith('map-') && !place.id.startsWith(googlePlacePrefix)) return
   lookupLabel(endpoint,place)
  }
  const edit = (endpoint:Endpoint,text:string) => {abort(endpoint);abort('journey');delete pendingLabels.current[endpoint];dispatch({type:'edit',endpoint,text})}
