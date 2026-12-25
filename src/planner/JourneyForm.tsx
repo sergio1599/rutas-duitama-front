@@ -18,27 +18,38 @@ type Props = {
 
 export function JourneyForm({ planner, picking, onPick, online = true, onSearch }: Props) {
   const { t } = useI18n()
-  const [locationMessage, setLocationMessage] = useState('')
+  const [location, setLocation] = useState<{
+    revision: number
+    status: 'requestingLocation' | 'locationUnavailable' | 'locationOutside' | 'locationInsecure'
+      | 'locationFailed' | 'locationDenied' | 'locationTimedOut'
+  }>()
   const locationGeneration = useRef(0)
   const { origin, destination, status } = planner.state
+  const originRevision = useRef(origin.revision)
+  originRevision.current = origin.revision
+  const currentLocation = location?.revision === origin.revision ? location.status : undefined
 
-  useEffect(() => {
-    locationGeneration.current++
-    return () => { locationGeneration.current++ }
-  }, [origin.text, origin.chosen])
+  useEffect(() => () => { locationGeneration.current++ }, [])
 
   function locate() {
     const generation = ++locationGeneration.current
-    if (!navigator.geolocation) {
-      setLocationMessage(t.planner.locationUnavailable)
+    const revision = origin.revision
+    if (window.isSecureContext === false) {
+      setLocation({ revision, status: 'locationInsecure' })
       return
     }
-    setLocationMessage(t.planner.requestingLocation)
+    if (!navigator.geolocation) {
+      setLocation({ revision, status: 'locationUnavailable' })
+      return
+    }
+    if (picking === 'origin') onPick?.(null)
+    const isCurrent = () => generation === locationGeneration.current && revision === originRevision.current
+    setLocation({ revision, status: 'requestingLocation' })
     navigator.geolocation.getCurrentPosition(position => {
-      if (generation !== locationGeneration.current) return
+      if (!isCurrent()) return
       const { latitude: lat, longitude: lon } = position.coords
       if (!insideCoverage({ lat, lon })) {
-        setLocationMessage(t.planner.locationOutside)
+        setLocation({ revision, status: 'locationOutside' })
         return
       }
       planner.choose('origin', {
@@ -46,14 +57,18 @@ export function JourneyForm({ planner, picking, onPick, online = true, onSearch 
         label: t.planner.myLocation,
         point: { lat, lon },
       })
-      setLocationMessage(t.planner.locationChosen)
-    }, () => {
-      if (generation === locationGeneration.current) setLocationMessage(t.planner.locationFailed)
-    }, { timeout: 10000, maximumAge: 0 })
+      setLocation(undefined)
+    }, error => {
+      if (!isCurrent()) return
+      let status: 'locationDenied' | 'locationTimedOut' | 'locationFailed' = 'locationFailed'
+      if (error.code === error.PERMISSION_DENIED) status = 'locationDenied'
+      if (error.code === error.TIMEOUT) status = 'locationTimedOut'
+      setLocation({ revision, status })
+    }, { timeout: 18000, maximumAge: 30000 })
   }
 
   return (
-    <section className={styles.planner} aria-labelledby="planner-title" onChange={() => { locationGeneration.current++ }}>
+    <section className={styles.planner} aria-labelledby="planner-title">
       <div className={styles.formHeader}>
         <h2 id="planner-title">{t.planner.title}</h2>
         <Button type="button" variant="outline" className={styles.swap} aria-label={t.planner.swap} title={t.planner.swap} onClick={() => {
@@ -67,9 +82,13 @@ export function JourneyForm({ planner, picking, onPick, online = true, onSearch 
       </div>
       <div className={styles.formBody}>
       <div className={styles.endpoints}>
-        <PlaceInput planner={planner} endpoint="origin" onPick={onPick} picking={picking} online={online}
-          extraAction={<Button type="button" variant="ghost" className={styles.secondaryAction} aria-label={t.planner.useMyLocation} onClick={locate}>{t.planner.myLocation}</Button>}
-          extraStatus={locationMessage} />
+        <PlaceInput planner={planner} endpoint="origin" onPick={onPick && (endpoint => {
+          locationGeneration.current++
+          setLocation(undefined)
+          onPick(endpoint)
+        })} picking={picking} online={online}
+          extraAction={<Button type="button" variant="ghost" className={styles.secondaryAction} aria-label={t.planner.useMyLocation} disabled={currentLocation === 'requestingLocation'} onClick={locate}>{t.planner.myLocation}</Button>}
+          extraStatus={currentLocation ? t.planner[currentLocation] : origin.chosen?.id === 'current-location' ? t.planner.locationChosen : undefined} />
         <PlaceInput planner={planner} endpoint="destination" onPick={onPick} picking={picking} online={online} />
       </div>
       {picking && <Button type="button" variant="outline" className={styles.cancelPick} onClick={() => onPick?.(null)}>{t.planner.cancelMapPick}</Button>}

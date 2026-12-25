@@ -53,6 +53,16 @@ Para que funcionen la búsqueda de lugares y los viajes, el frontend necesita el
 3. `npm run dev` y abre http://localhost:5173/.
 
 - `VITE_API_BASE_URL` debe apuntar a la API; el backend debe permitir el origen del frontend en `API_ALLOWED_ORIGINS` (`http://localhost:5173`). Si entras por `127.0.0.1` en vez de `localhost`, agrégalo allí.
+
+Para probar el autocompletado de Google sobre Leaflet y CARTO, guarda
+`GOOGLE_MAPS_DEMO_KEY` en `.env.local` y arranca con `npm run dev`. La clave
+demo se usa solo en desarrollo. Para activar Google en un build de producción,
+configura `VITE_GOOGLE_PLACES_KEY` con una clave de navegador limitada al
+dominio del frontend, con Maps JavaScript API y Places UI Kit habilitados. La
+tarjeta de lugar usa Advanced Place Details, que Google factura como Places UI
+Kit Pro. El buscador de la API sigue disponible si Google falla o no se configura. Si
+`VITE_API_BASE_URL` está vacío en desarrollo, Vite envía las solicitudes
+del planificador al backend local en el puerto 8000.
 - Sin `VITE_CARTO_BASEMAPS_KEY` el mapa usa OpenStreetMap. Con la clave se activan Positron (tema claro) y Dark Matter (oscuro). Vite lee las variables al arrancar: **reinicia `npm run dev` tras cambiar `.env.local`** y recarga con Ctrl+F5.
 - `ORS_API_KEY` pertenece solo al backend; nunca la pongas en variables `VITE_`.
 

@@ -143,6 +143,36 @@ it('keeps the origin editable when the device is outside Duitama coverage', () =
   expect(screen.getByText(/fuera de la cobertura de Duitama/)).toBeVisible()
   expect(screen.getByLabelText('Origen')).toHaveValue('')
 })
+
+it('sets the device position as origin even if the destination was edited while waiting', () => {
+  let success: PositionCallback | undefined
+  vi.stubGlobal('navigator', { geolocation: {
+    getCurrentPosition: (callback: PositionCallback) => { success = callback },
+  } })
+  render(<Form />)
+  fireEvent.click(screen.getByRole('button', { name: 'Usar mi ubicación como origen' }))
+  fireEvent.change(screen.getByLabelText('Destino'), { target: { value: 'Terminal' } })
+  act(() => success?.({ coords: { latitude: 5.826, longitude: -73.034 } } as GeolocationPosition))
+  expect(screen.getByLabelText('Origen')).toHaveValue('Mi ubicación')
+  expect(screen.getByLabelText('Destino')).toHaveValue('Terminal')
+  expect(screen.getByText('Ubicación elegida como origen.')).toBeVisible()
+})
+
+it.each([
+  [1, /bloqueó el acceso a tu ubicación/],
+  [3, /tardando demasiado/],
+])('shows a specific message for geolocation error %s and allows retry', (code, expected) => {
+  vi.stubGlobal('navigator', { geolocation: {
+    getCurrentPosition: (_: PositionCallback, error: PositionErrorCallback) => {
+      error({ code, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3, message: '' })
+    },
+  } })
+  render(<Form />)
+  const locate = screen.getByRole('button', { name: 'Usar mi ubicación como origen' })
+  fireEvent.click(locate)
+  expect(screen.getByText(expected)).toBeVisible()
+  expect(locate).toBeEnabled()
+})
 function OfflineAwareForm({ online }: { online: boolean }) { return <JourneyForm planner={usePlanner()} online={online} /> }
 it('keeps fields editable offline without dispatching searches, then searches on reconnect without retyping', async () => {
  vi.useFakeTimers()
