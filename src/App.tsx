@@ -277,7 +277,8 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
                       <dt id={labelId}>{t.app[endpoint]}</dt>
                       <dd>{place && (pwa.online && place.id.startsWith(googlePlacePrefix)
                         ? <GooglePlaceInput key={place.id} labelId={labelId} placeholder=""
-                            selectedId={place.id.slice(googlePlacePrefix.length)} onEdit={editSearch} />
+                            selectedId={place.id.slice(googlePlacePrefix.length)}
+                            fallbackLabel={placeLabel(place, t)} onEdit={editSearch} />
                         : placeLabel(place, t))}</dd>
                     </div>
                   })}

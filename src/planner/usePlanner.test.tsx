@@ -8,10 +8,10 @@ import { en } from '../i18n/messages/en'
 import { es } from '../i18n/messages/es'
 const options = directOptions()
 afterEach(() => vi.unstubAllGlobals())
-it('labels a map point approximately while preserving its chosen coordinates and journey state', async () => {
+it.each(['map-origin', 'current-location', 'google-place:origin'])('labels %s approximately while preserving its chosen coordinates', async (id) => {
  vi.stubGlobal('fetch',async()=>new Response(JSON.stringify({schema_version:1,label:'Calle ejemplo',approximate:true})))
  const {result}=renderHook(()=>usePlanner())
- act(()=>result.current.choose('origin',{id:'map-origin',label:'Punto seleccionado',point:examples.direct_request.origin}))
+ act(()=>result.current.choose('origin',{id,label:'Punto seleccionado',point:examples.direct_request.origin}))
  await waitFor(()=>expect(result.current.state.origin.chosen?.nearbyLabel).toBe('Calle ejemplo'))
  const point = result.current.state.origin.chosen!
  expect(point.point).toEqual(examples.direct_request.origin)
