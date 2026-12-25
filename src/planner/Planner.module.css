@@ -141,6 +141,12 @@
   --gmp-mat-color-surface: var(--surface);
   --gmp-mat-color-on-surface: var(--ink);
   --gmp-mat-color-on-surface-variant: var(--muted);
+  --gmp-mat-color-secondary-container: var(--accent-soft);
+  --gmp-mat-color-on-secondary-container: var(--accent-ink);
+  --gmp-button-border-radius: var(--radius-control);
+  --gmp-button-border-width: 0px;
+  --gmp-mat-font-family: var(--default-font-family);
+  --gmp-mat-font-label-large: 650 .8125rem/1.25 var(--default-font-family);
   font-family: inherit;
 }
 .googlePlace > button { inline-size: fit-content; }
