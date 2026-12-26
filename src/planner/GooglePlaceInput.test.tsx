@@ -27,7 +27,7 @@ it('keeps a loaded Google place visible in the trip summary beyond the request t
       selectedId="terminal" onEdit={onEdit} />)
     await act(async () => {})
     const details = container.querySelector('gmp-advanced-place-details-compact')!
-    const request = details.querySelector('gmp-place-details-place-request') as HTMLElement & { place: string }
+    const request = details.querySelector('gmp-place-details-place-request')!
     const edit = details.querySelector('gmp-place-button')!
     expect(request.place).toBe('terminal')
     expect(details.querySelector('gmp-place-name')).toBeInTheDocument()

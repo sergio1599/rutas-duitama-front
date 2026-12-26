@@ -26,6 +26,7 @@ export function PlaceInput({ planner, endpoint, picking, onPick, extraAction, ex
  const [googleUnavailable, setGoogleUnavailable] = useState(false)
  const useGoogle = online && googlePlacesEnabled && !googleUnavailable
  const googleId = s.chosen?.id.startsWith(googlePlacePrefix) ? s.chosen.id.slice(googlePlacePrefix.length) : undefined
+  const suggestionsLabel = origin ? t.planner.originSuggestions : t.planner.destinationSuggestions
  const showGoogle = useGoogle && (!s.chosen || !!googleId)
  const labelId = `planner-${endpoint}-label`
  const placeholder = origin ? t.planner.originPlaceholder : t.planner.destinationPlaceholder
@@ -48,7 +49,9 @@ export function PlaceInput({ planner, endpoint, picking, onPick, extraAction, ex
    <label id={labelId} htmlFor={showGoogle ? undefined : `planner-${endpoint}`}>{label}</label>
    {s.chosen && <span className={styles.confirmed}>{t.planner.placeChosen}</span>}
   </div>
-  {showGoogle ? <GooglePlaceInput labelId={labelId} placeholder={placeholder} selectedId={googleId}
+  {showGoogle ? <GooglePlaceInput labelId={labelId} placeholder={placeholder} value={s.text}
+    suggestionsLabel={suggestionsLabel} selectedId={googleId}
+    fallbackLabel={s.chosen ? placeLabel(s.chosen, t) : undefined}
     onEdit={text => planner.edit(endpoint, text)} onChoose={select}
     onUnavailable={() => setGoogleUnavailable(true)} /> : <>
   <input id={`planner-${endpoint}`} role="combobox" aria-autocomplete="list" aria-expanded={expanded} aria-controls={`planner-${endpoint}-list`} aria-activedescendant={expanded && active>=0 && active<s.places.length ? `planner-${endpoint}-option-${active}` : undefined}

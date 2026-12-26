@@ -291,11 +291,11 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
               }
               planner.cancel()
               setPicking(endpoint)
-              viewport.current?.querySelector<HTMLElement>('.leaflet-container')?.focus()
+              viewport.current?.querySelector<HTMLElement>('[data-route-map], .leaflet-container')?.focus()
             }} />}
           </div>}
           <div className={styles.viewport} ref={viewport}>
-            <RouteViewport route={route} appearance={theme.appearance} plannerOverlay={mode === 'plan' ? { origin: planner.state.origin.chosen?.point ?? null, destination: planner.state.destination.chosen?.point ?? null, alternative, picking } : undefined} onPick={point => {
+            <RouteViewport online={pwa.online} route={route} appearance={theme.appearance} plannerOverlay={mode === 'plan' ? { origin: planner.state.origin.chosen?.point ?? null, destination: planner.state.destination.chosen?.point ?? null, alternative, picking } : undefined} onPick={point => {
               if (!picking) return
               planner.choose(picking, { id: `map-${picking}`, label: t.app.mapPoint, point })
               stopPicking()
@@ -316,7 +316,7 @@ export default function App({ pwaRegistration }: AppProps = {}): ReactElement {
               </button>
               <button type="button" className={`${styles.mobileAction} ${styles.secondarySheetAction}`} onClick={() => {
                   setMapOnly(true)
-                  requestAnimationFrame(() => viewport.current?.querySelector<HTMLElement>('.leaflet-container')?.focus({ preventScroll: true }))
+                  requestAnimationFrame(() => viewport.current?.querySelector<HTMLElement>('[data-route-map], .leaflet-container')?.focus({ preventScroll: true }))
                 }}
                 aria-label={t.app.viewMap} title={t.app.viewMap}>
                 {t.app.viewMap}

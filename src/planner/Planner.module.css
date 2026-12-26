@@ -105,11 +105,14 @@
 .googlePlace {
   display: grid;
   min-inline-size: 0;
+  position: relative;
   gap: .375rem;
 }
 .googlePlace > * { inline-size: 100%; min-inline-size: 0; }
-.googlePlace > :global(gmp-basic-place-autocomplete) {
+.googlePlace > input {
+  display: block;
   min-block-size: 2.75rem;
+  padding: .5rem .75rem;
   background-color: var(--surface);
   color: var(--ink);
   border: 1px solid var(--control-border);
@@ -117,25 +120,56 @@
   font-family: inherit;
   font-size: 1rem;
 }
-.googlePlace > :global(gmp-basic-place-autocomplete)::part(input) {
-  min-inline-size: 0;
-  padding-inline-start: .75rem;
-  font: inherit;
-}
-.googlePlace > :global(gmp-basic-place-autocomplete)::part(input)::placeholder {
+.googlePlace > input::placeholder {
   color: var(--muted);
   opacity: 1;
 }
-.googlePlace > :global(gmp-basic-place-autocomplete)::part(focus-ring) {
-  box-shadow: inset 0 0 0 2px var(--accent);
-  outline: none;
-  border-radius: var(--radius-control, .625rem);
-}
-.googlePlace > :global(gmp-basic-place-autocomplete)::part(prediction-list) {
+.googleSuggestions {
+  min-inline-size: 0;
+  overflow: hidden;
   background-color: var(--surface);
   color: var(--ink);
   border: 1px solid var(--control-border);
   border-radius: var(--radius-control, .625rem);
+  box-shadow: 0 .5rem 1.25rem rgb(0 0 0 / .18);
+}
+.googleSuggestions ul {
+  max-block-size: min(18rem, 34dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: .25rem;
+  list-style: none;
+}
+.googleSuggestions li[role=option] {
+  display: flex;
+  min-block-size: 3.25rem;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  text-align: start;
+  gap: .125rem;
+  padding: .5rem .625rem;
+  border-radius: .375rem;
+  cursor: pointer;
+}
+.googleSuggestions li[aria-selected=true], .googleSuggestions li[role=option]:hover {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.googleSuggestionPrimary, .googleSuggestionSecondary {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.googleSuggestionPrimary { font-size: .9375rem; font-weight: 650; }
+.googleSuggestionSecondary { color: var(--muted); font-size: .8125rem; }
+.googleAttribution {
+  border-block-start: 1px solid var(--control-border);
+  padding: .375rem .625rem;
+  color: var(--muted);
+  font-size: .75rem;
+  line-height: 1.25;
+  text-align: end;
 }
 .googleSelectedPlace {
   --gmp-mat-color-surface: var(--surface);
@@ -162,7 +196,6 @@
   cursor: pointer;
   touch-action: manipulation;
 }
-
 .googleSelectedPlace > :global(gmp-place-button)::part(button):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
@@ -177,7 +210,6 @@
     transition-duration: 0ms;
   }
 }
-.googlePlace > button { inline-size: fit-content; }
 
 .placeActions {
   display: flex;
@@ -225,7 +257,7 @@
   overflow-wrap: anywhere;
 }
 .fieldMessage:empty { margin: 0; }
-.place ul {
+.place > ul[role=listbox] {
   max-block-size: 15rem;
   overflow-y: auto;
   margin: .375rem 0 0;
@@ -235,7 +267,7 @@
   background: var(--surface);
   list-style: none;
 }
-.place li[role=option] {
+.place > ul > li[role=option] {
   display: flex;
   align-items: center;
   min-block-size: 2.75rem;
@@ -245,7 +277,7 @@
   font-size: .875rem;
   overflow-wrap: anywhere;
 }
-.place li[aria-selected=true], .place li[role=option]:hover {
+.place > ul > li:is([aria-selected=true], [role=option]:hover) {
   background: var(--accent-soft);
   color: var(--accent-ink);
   box-shadow: inset 2px 0 0 var(--accent);

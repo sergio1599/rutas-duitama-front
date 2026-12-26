@@ -11,7 +11,7 @@ Este repositorio contiene el explorador de recorridos históricos y el planifica
 ## Dónde trabajar
 
 - `src/planner/` contiene la búsqueda de lugares, la selección de origen y destino, el estado del viaje y el cliente de la API. Consulta `docs/contracts/` al cambiar el contrato.
-- `src/map/` contiene la configuración del mapa. Google Places se usa para buscar lugares y CARTO para las teselas cuando está configurado. Conserva la atribución de los proveedores.
+- `src/map/` contiene el mapa de Google y la vista de Leaflet para el catálogo sin conexión y los entornos sin clave de Google. Google Places sugiere ubicaciones en el planificador. Conserva la atribución de los proveedores.
 - `public/data/catalog/` contiene el catálogo y las geometrías históricas. Conserva los archivos, sus hashes y su procedencia al actualizar los datos. Consulta [la documentación del catálogo](docs/data/catalog-provenance.md).
 - `src/pwa/` y `scripts/pwa-build.ts` controlan la instalación, las actualizaciones y la caché del catálogo. Mantén el acceso al catálogo sin conexión y las teselas fuera de esa caché.
 - `src/i18n/messages/es.ts` define las claves de traducción. Actualiza también `en.ts`, `fr.ts` y `pt.ts` al añadir texto visible.
