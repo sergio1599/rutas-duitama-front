@@ -16,6 +16,8 @@ import type { Basemap, MapAppearance } from './config'
 import styles from '../components/RouteViewport.module.css'
 import { useI18n } from '../i18n'
 import type { LiveLocation } from '../location/useLiveLocation'
+import { googlePlacesEnabled } from '../planner/googlePlaces'
+import { GoogleRouteMap } from './GoogleRouteMap'
 
 function DesktopWheelZoom() {
   const map = useMap()
@@ -40,7 +42,7 @@ function DesktopWheelZoom() {
   return null
 }
 
-export function RouteMap({ route, plannerOverlay, onPick = () => {}, onAssign, basemap, appearance, location, follow = null }: { route: HistoricalRoute | null; basemap: Basemap; appearance: MapAppearance; plannerOverlay?: PlannerOverlay; onPick?: (point: Point) => void; onAssign?: (endpoint: Endpoint, point: Point) => void; location?: LiveLocation; follow?: Follow | null }): ReactElement {
+export function RouteMap({ route, plannerOverlay, onPick = () => {}, onAssign, basemap, appearance, location, follow = null, online = true }: { route: HistoricalRoute | null; basemap: Basemap; appearance: MapAppearance; plannerOverlay?: PlannerOverlay; onPick?: (point: Point) => void; onAssign?: (endpoint: Endpoint, point: Point) => void; location?: LiveLocation; follow?: Follow | null; online?: boolean }): ReactElement {
   const [fitRequest, setFitRequest] = useState(0)
   const inTrip = follow !== null
   const wasInTrip = useRef(inTrip)
@@ -74,7 +76,9 @@ export function RouteMap({ route, plannerOverlay, onPick = () => {}, onAssign, b
         {alternative && <a className={styles.resultsLink} href="#alternativas">{t.map.viewAlternatives}</a>}
       </div>
     </div>
-    <MapContainer center={defaultMapCenter} zoom={defaultMapZoom} className={styles.map} scrollWheelZoom={false}>
+    {googlePlacesEnabled && (online || isPlanner) ? <GoogleRouteMap appearance={appearance} positions={positions} family={family || null}
+      overlay={plannerOverlay} onPick={onPick} onAssign={onAssign} location={location} follow={follow} fitRequest={fitRequest} />
+    : <MapContainer center={defaultMapCenter} zoom={defaultMapZoom} className={styles.map} scrollWheelZoom={false}>
       <DesktopWheelZoom />
       <TileLayerStatus key={`${appearance}:${basemap.url}`} basemap={basemap} />
       {!plannerOverlay && positions && <Polyline className={family ? `historical-line operator-line-${family}` : 'historical-line'} positions={positions} pathOptions={{ weight: 5, opacity: 1 }} />}
@@ -91,6 +95,6 @@ export function RouteMap({ route, plannerOverlay, onPick = () => {}, onAssign, b
       <MapEffects positions={positions} fitRequest={fitRequest} />
       {location && <InitialCentering fix={location.fix} hasRoute={!!positions} inTrip={inTrip} />}
       {location && follow && <FollowCamera fix={location.fix} follow={follow} />}
-    </MapContainer>
+    </MapContainer>}
   </>
 }

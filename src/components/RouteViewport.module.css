@@ -28,7 +28,50 @@
 .legend span::before { content: ""; flex: 0 0 .85rem; border-top: 3px solid var(--operator-line, var(--route-one)); }
 .legend span[data-leg=walk]::before { border-top: 2px dashed var(--route-walk); }
 .legend span[data-leg=bus-two]::before { border-color: var(--operator-line, var(--route-two)); }
-.map:global(.leaflet-container) { width: 100%; height: clamp(16rem, 43svh, 24rem); background: var(--map-ground); font-family: inherit; }
+.map { width: 100%; height: clamp(16rem, 43svh, 24rem); background: var(--map-ground); font-family: inherit; }
+.googleMap { position: relative; isolation: isolate; }
+.googleCanvas { position: absolute; inset: 0; }
+.googleZoom {
+  position: absolute;
+  z-index: 2;
+  inset: .625rem auto auto .625rem;
+  display: grid;
+  gap: .375rem;
+}
+.googleZoom button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .googleZoom button:hover { background: var(--accent-soft); color: var(--accent-ink); }
+}
+.googleZoom button:active { background: var(--accent-soft); color: var(--accent-ink); }
+.googleZoom button:focus-visible { outline-offset: -3px; }
+.googleControls, .googleAssign {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  gap: .375rem;
+}
+.googleControls { inset: .625rem .625rem auto auto; justify-items: end; }
+.googleControls .recenter { margin: 0; }
+.googleAssign { inset: auto auto 2.75rem 50%; transform: translateX(-50%); }
+.googleAssign button, .googleControls button:not(.recenter) {
+  min-height: 2.75rem;
+  padding: .375rem .625rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+}
 .pickReticle {
   position: absolute;
   z-index: 750;
@@ -55,7 +98,7 @@
   .caption { font-size: .72rem; }
   .caption strong { font-size: .8rem; }
   .toolbarActions { display: none; }
-  .map:global(.leaflet-container) { flex: 1; min-height: 0; height: auto; }
+  .map { flex: 1; min-height: 0; height: auto; }
 }
-@media (min-width: 52rem) { .map:global(.leaflet-container) { height: clamp(29rem, calc(100svh - 15rem), 52rem); } }
+@media (min-width: 52rem) { .map { height: clamp(29rem, calc(100svh - 15rem), 52rem); } }
 @media (max-width: 25rem) { .toolbar { padding-inline: .75rem; } }

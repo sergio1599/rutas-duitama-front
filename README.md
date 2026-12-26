@@ -10,7 +10,7 @@ El frontend React y Vite se publica en AWS Amplify Gen 3 desde `main`. Amplify e
 
 La cuenta usa **Amplify Basic (USD 0 al mes)** con los excedentes desactivados. El 10 de diciembre de 2026, el ciclo de Amplify registraba 150,6 de 18.000 segundos de vCPU y 315 de 1.000.000 solicitudes. Cost Explorer mostraba USD 0 de gasto estimado para la cuenta del 1 al 9 de diciembre, sin desglose por servicio. Ese valor corresponde al periodo observado. Lambda, API Gateway y CloudWatch se facturan aparte según su consumo. [Precios de Amplify](https://aws.amazon.com/amplify/pricing/) · [Lambda](https://aws.amazon.com/lambda/pricing/) · [API Gateway](https://aws.amazon.com/api-gateway/pricing/) · [CloudWatch](https://aws.amazon.com/cloudwatch/pricing/)
 
-La clave de OpenRouteService se configura solo en el backend. El frontend recibe la URL pública de la API y, si se usa CARTO, una clave de mapa visible en el navegador que puede restringirse por dominio. El catálogo histórico deriva de OpenStreetMap y se atribuye bajo ODbL. [Procedencia del catálogo](docs/data/catalog-provenance.md) · [Licencia de datos de OpenStreetMap](https://www.openstreetmap.org/copyright)
+La clave de OpenRouteService se configura solo en el backend. El frontend recibe la URL pública de la API y una clave de navegador de Google Maps restringida a los dominios de la app. El catálogo histórico deriva de OpenStreetMap y se atribuye bajo ODbL. [Procedencia del catálogo](docs/data/catalog-provenance.md) · [Licencia de datos de OpenStreetMap](https://www.openstreetmap.org/copyright)
 
 Catálogo de recorridos históricos urbanos de Duitama. Permite consultar 26 rutas y 52 sentidos, seleccionar ruta y sentido con controles nativos y explorar los trazados que cuentan con evidencia suficiente.
 
@@ -47,23 +47,25 @@ Para que funcionen la búsqueda de lugares y los viajes, el frontend necesita el
 
    ```sh
    VITE_API_BASE_URL=http://127.0.0.1:8000/
-   VITE_CARTO_BASEMAPS_KEY=<tu clave de CARTO Basemaps>
+   VITE_GOOGLE_PLACES_KEY=<tu clave de navegador de Google Maps>
    ```
 
 3. `npm run dev` y abre http://localhost:5173/.
 
 - `VITE_API_BASE_URL` debe apuntar a la API; el backend debe permitir el origen del frontend en `API_ALLOWED_ORIGINS` (`http://localhost:5173`). Si entras por `127.0.0.1` en vez de `localhost`, agrégalo allí.
 
-Para probar el autocompletado de Google sobre Leaflet y CARTO, guarda
+Para probar Google Maps y el autocompletado de lugares en local, guarda
 `GOOGLE_MAPS_DEMO_KEY` en `.env.local` y arranca con `npm run dev`. La clave
 demo se usa solo en desarrollo. Para activar Google en un build de producción,
 configura `VITE_GOOGLE_PLACES_KEY` con una clave de navegador limitada al
-dominio del frontend, con Maps JavaScript API y Places UI Kit habilitados. La
-tarjeta de lugar usa Advanced Place Details, que Google factura como Places UI
-Kit Pro. El buscador de la API sigue disponible si Google falla o no se configura. Si
+dominio del frontend en Amplify. Habilita Maps JavaScript API para el mapa,
+Places API (New) para las sugerencias y coordenadas, y Places UI Kit para
+la tarjeta de detalles. Google contabiliza por separado las cargas del mapa,
+el uso de Places API y la tarjeta Advanced Place Details. El buscador de
+la API del proyecto sigue disponible si Google Places falla o no se configura. Si
 `VITE_API_BASE_URL` está vacío en desarrollo, Vite envía las solicitudes
 del planificador al backend local en el puerto 8000.
-- Sin `VITE_CARTO_BASEMAPS_KEY` el mapa usa OpenStreetMap. Con la clave se activan Positron (tema claro) y Dark Matter (oscuro). Vite lee las variables al arrancar: **reinicia `npm run dev` tras cambiar `.env.local`** y recarga con Ctrl+F5.
+- Vite lee las variables al arrancar. **Reinicia `npm run dev` tras cambiar `.env.local`**. En Amplify, haz un nuevo despliegue para incorporar los valores al build.
 - `ORS_API_KEY` pertenece solo al backend; nunca la pongas en variables `VITE_`.
 
 ## Datos locales y contrato
@@ -78,7 +80,13 @@ Consultar el [contrato y procedencia](docs/data/catalog-provenance.md) y el [dis
 
 ## Mapa y pruebas
 
-El fondo predeterminado usa OpenStreetMap y necesita red. Para activar Positron en tema claro y Dark Matter en tema oscuro, solicita una [clave de CARTO Basemaps](https://carto.com/basemaps/apikey/), configura `VITE_CARTO_BASEMAPS_KEY` en `.env.local` o en el entorno de compilación y vuelve a compilar. La clave queda visible en el cliente y en las solicitudes al CDN. Puedes limitarla a los dominios de la aplicación desde el panel de CARTO.
+Con la clave de Google configurada, el mapa interactivo usa Maps JavaScript API
+y sigue el tema claro u oscuro de la aplicación. Los trazados de bus y las
+caminatas vienen del catálogo histórico y del planificador del proyecto.
+El catálogo puede mostrar su geometría con Leaflet sin conexión. Leaflet
+también se usa en instalaciones sin clave de Google.
+
+En instalaciones sin la clave de Google, Leaflet usa OpenStreetMap como fondo con conexión. En esa configuración, `VITE_CARTO_BASEMAPS_KEY` permite usar Positron en tema claro y Dark Matter en modo oscuro. Puedes limitar la clave a los dominios de la aplicación desde el panel de CARTO.
 
 Un `VITE_TILE_URL` explícito tiene prioridad sobre CARTO. Si despliegas con un proveedor alternativo, configura también sus créditos en `VITE_TILE_ATTRIBUTION`. Vite incorpora estos valores al compilar. La aplicación muestra los créditos de OpenStreetMap y, cuando corresponde, de CARTO. La atribución HTML procede de la configuración del responsable del despliegue. Si las teselas fallan, un aviso acompaña a la línea, el detalle y la atribución. Una tanda exitosa o un cambio de fondo retira el aviso. Las teselas nunca se guardan en la caché del service worker.
 
@@ -129,7 +137,7 @@ Los textos viven en `src/i18n/messages/`: `es.ts` define las claves y el tipo `M
 
 ## Alcance y flujo
 
-React 19, TypeScript 6, Vite 8, Leaflet 1.9, React Leaflet 5, Vitest 5 y Playwright. El frontend conserva el explorador estático y consume la API opcional del planificador directo para buscar lugares y caminatas. Horarios, operación vigente y paraderos siguen sin verificar.
+React 19, TypeScript 6, Vite 8, Google Maps JavaScript API, Leaflet 1.9, React Leaflet 5, Vitest 5 y Playwright. El frontend busca lugares con Google Places y consulta el backend para calcular viajes con tramos a pie y en bus. Horarios, operación vigente y paraderos siguen sin verificar.
 
 Los cambios backend y frontend se revisan en sus respectivos repositorios mediante PR hacia `main`; este incremento no integra ni despliega automáticamente. El abordaje y descenso flexible se explica como contexto histórico sin inferir puntos seguros o permitidos.
 
